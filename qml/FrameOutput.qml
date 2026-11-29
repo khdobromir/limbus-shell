@@ -1,0 +1,47 @@
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+import Limbus.Core
+import "adapters"
+
+Scope {
+    id: output
+
+    required property ShellScreen screen
+    required property Standalone settings
+
+    readonly property frameLayout metrics: FrameGeometry.layout(
+        Qt.size(screen.width, screen.height), settings.thickness,
+        settings.radius, settings.drawerDepth, settings.drawerLength)
+
+    Reservation { screen: output.screen; thickness: output.metrics.thickness; edge: Qt.TopEdge }
+    Reservation { screen: output.screen; thickness: output.metrics.thickness; edge: Qt.RightEdge }
+    Reservation { screen: output.screen; thickness: output.metrics.thickness; edge: Qt.BottomEdge }
+    Reservation { screen: output.screen; thickness: output.metrics.thickness; edge: Qt.LeftEdge }
+
+    WlrLayershell {
+        screen: output.screen
+        anchors { top: true; right: true; bottom: true; left: true }
+        visible: output.metrics.thickness > 0
+        color: "transparent"
+        exclusionMode: ExclusionMode.Ignore
+        layer: WlrLayer.Top
+        keyboardFocus: WlrKeyboardFocus.None
+        namespace: output.settings.glass ? "limbus-glass" : "limbus-solid"
+
+        // Only the flat middle of the drawer accepts input, including during animation.
+        mask: Region { item: view.hoverArea }
+
+        FrameView {
+            id: view
+
+            anchors.fill: parent
+            metrics: output.metrics
+            fill: output.settings.fill
+            foreground: output.settings.foreground
+            accent: output.settings.accent
+            muted: output.settings.muted
+            outline: output.settings.outline
+        }
+    }
+}

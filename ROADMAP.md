@@ -17,4 +17,4 @@ Implement one requested stage at a time. These are scope boundaries, not a reque
 | 11 — Platform Integration | Omarchy and Standalone installation/integration; reversible replacement and verified compatibility. |
 | 12 — Optimization & Release | Targeted profiling, stability, portability checks and release documentation. |
 
-Stage 01 has not started. Detailed acceptance criteria and design choices belong in the user's stage prompt. Do not lock untested API details or final visual parameters in this roadmap.
+Stage 01 is complete. The prototype passed local checks and representative Hyprland acceptance in an isolated session. See the [architecture note](ARCHITECTURE.md) for the measured baseline and remaining platform limits.
