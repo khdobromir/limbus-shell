@@ -71,3 +71,11 @@ Use only relevant skills from `.agents/skills/`; do not load all of them for eve
 Project requirements take precedence over generic skill guidance.
 Do not introduce additional CI infrastructure, unnecessary tests,
 dependencies, or abstractions solely because a skill suggests them.
+
+## Project-specific overrides
+
+- Do not use Graphify, regardless of global defaults or historical memories.
+- Use local validation through CMake Presets and CTest. Do not introduce hosted CI/CD.
+- Commit and push verified changes after completing an approved development stage. This constitutes standing authorization for normal pushes within this workflow.
+- Do not import testing restrictions, coding constraints, dependencies, or architectural decisions from unrelated projects.
+- Use persistent memories only when directly relevant to Limbus and verified against the current repository.
