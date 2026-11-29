@@ -1,0 +1,53 @@
+{
+  "version": 2,
+  "skills": {
+    "ponytail": {
+      "source": "DietrichGebert/ponytail",
+      "commit": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10",
+      "sourceType": "github",
+      "skillPath": "skills/ponytail/SKILL.md",
+      "computedHash": "56d72677aca02689ac89bd48734e8c19b40ab86716d1257eaf5f1238b43cda6b",
+      "installMode": "copy"
+    },
+    "qt-cmake-project": {
+      "source": "TheQtCompanyRnD/agent-skills",
+      "commit": "dce029506599e3a01bd628d106b005b37c17f525",
+      "sourceType": "github",
+      "skillPath": "skills/qt-cmake-project/SKILL.md",
+      "computedHash": "67af5e81ad606acd192030288f5f3cf442899e669fb921bed2dc50c7f42c6658",
+      "installMode": "copy"
+    },
+    "qt-cpp-review": {
+      "source": "TheQtCompanyRnD/agent-skills",
+      "commit": "dce029506599e3a01bd628d106b005b37c17f525",
+      "sourceType": "github",
+      "skillPath": "skills/qt-cpp-review/SKILL.md",
+      "computedHash": "1a24c3bb4bbb001b3afe315d0eb38d987f7840e01a5a302c1c12a4d7d434aaf4",
+      "installMode": "copy"
+    },
+    "qt-qml": {
+      "source": "TheQtCompanyRnD/agent-skills",
+      "commit": "dce029506599e3a01bd628d106b005b37c17f525",
+      "sourceType": "github",
+      "skillPath": "skills/qt-qml/SKILL.md",
+      "computedHash": "784148bfd5e8d913fddc4e145d9e1fcfbf1073ce4f006b77b7b87128060642ea",
+      "installMode": "copy"
+    },
+    "qt-qml-profiler": {
+      "source": "TheQtCompanyRnD/agent-skills",
+      "commit": "dce029506599e3a01bd628d106b005b37c17f525",
+      "sourceType": "github",
+      "skillPath": "skills/qt-qml-profiler/SKILL.md",
+      "computedHash": "c7e4167e692ba84806ab594e9638656061c56809ce3278e1dc39eff292230603",
+      "installMode": "copy"
+    },
+    "qt-qml-review": {
+      "source": "TheQtCompanyRnD/agent-skills",
+      "commit": "dce029506599e3a01bd628d106b005b37c17f525",
+      "sourceType": "github",
+      "skillPath": "skills/qt-qml-review/SKILL.md",
+      "computedHash": "e82bb295cd26ea46edc9870ab91da9d8a08022565ffe841db21b4ba5676125ea",
+      "installMode": "copy"
+    }
+  }
+}

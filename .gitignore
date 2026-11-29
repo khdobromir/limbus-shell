@@ -1,0 +1,19 @@
+# Local CMake builds and IDE state
+/build/
+/build-*/
+/out/
+/CMakeUserPresets.json
+/CMakeCache.txt
+/CMakeFiles/
+/compile_commands.json
+/.cache/
+/.idea/
+*.user
+*.user.*
+
+# Local secrets and diagnostic output
+/.env
+/.env.local
+*.log
+*.core
+/perf.data*
