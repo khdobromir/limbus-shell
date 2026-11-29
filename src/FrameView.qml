@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Shapes
 import Limbus.Core
@@ -12,27 +14,43 @@ Item {
     required property color muted
     required property color outline
 
-    readonly property alias hoverArea: hitArea
-    readonly property string phase: reveal === 0 ? "collapsed"
-        : reveal === 1 ? "expanded" : open ? "expanding" : "collapsing"
+    readonly property list<rect> inputRects: metrics.inputRects(activeEdge, reveal)
+    readonly property bool activeHovered: activeEdge !== -1 && activeEdge === hoveredEdge
 
+    property int hoveredEdge: -1
+    property int activeEdge: -1
     property bool open: false
     property real reveal: open ? 1 : 0
 
-    readonly property int edge: metrics.thickness
-    readonly property int radius: metrics.radius
-    readonly property real innerRight: width - edge
-    readonly property real innerBottom: height - edge
-    readonly property real tip: edge + (metrics.drawerDepth - edge) * reveal
-    readonly property real startY: metrics.drawerTop
-    readonly property real endY: startY + metrics.drawerLength
-    readonly property real shoulder: metrics.shoulder
+    onActiveHoveredChanged: {
+        if (activeHovered && reveal > 0)
+            open = true;
+    }
+    onRevealChanged: {
+        if (reveal === 0 && !open)
+            activeEdge = -1;
+    }
 
     Behavior on reveal {
         NumberAnimation {
             duration: 220
             easing.type: Easing.InOutCubic
         }
+    }
+
+    Timer {
+        interval: 100
+        running: frame.hoveredEdge !== -1 && frame.activeEdge === -1
+        onTriggered: {
+            frame.activeEdge = frame.hoveredEdge;
+            frame.open = true;
+        }
+    }
+
+    Timer {
+        interval: 200
+        running: frame.open && !frame.activeHovered
+        onTriggered: frame.open = false
     }
 
     Shape {
@@ -45,83 +63,61 @@ Item {
             strokeColor: frame.outline
             strokeWidth: frame.outline.a > 0 ? 1 : -1
 
-            startX: 0
-            startY: 0
-            PathLine { x: frame.width; y: 0 }
-            PathLine { x: frame.width; y: frame.height }
-            PathLine { x: 0; y: frame.height }
-            PathLine { x: 0; y: 0 }
-
-            PathMove { x: frame.edge; y: frame.edge + frame.radius }
-            PathLine { x: frame.edge; y: frame.startY }
-            PathCubic {
-                control1X: frame.edge; control1Y: frame.startY + frame.shoulder / 2
-                control2X: frame.tip; control2Y: frame.startY + frame.shoulder / 2
-                x: frame.tip; y: frame.startY + frame.shoulder
-            }
-            PathLine { x: frame.tip; y: frame.endY - frame.shoulder }
-            PathCubic {
-                control1X: frame.tip; control1Y: frame.endY - frame.shoulder / 2
-                control2X: frame.edge; control2Y: frame.endY - frame.shoulder / 2
-                x: frame.edge; y: frame.endY
-            }
-            PathLine { x: frame.edge; y: frame.innerBottom - frame.radius }
-            PathQuad { controlX: frame.edge; controlY: frame.innerBottom; x: frame.edge + frame.radius; y: frame.innerBottom }
-            PathLine { x: frame.innerRight - frame.radius; y: frame.innerBottom }
-            PathQuad { controlX: frame.innerRight; controlY: frame.innerBottom; x: frame.innerRight; y: frame.innerBottom - frame.radius }
-            PathLine { x: frame.innerRight; y: frame.edge + frame.radius }
-            PathQuad { controlX: frame.innerRight; controlY: frame.edge; x: frame.innerRight - frame.radius; y: frame.edge }
-            PathLine { x: frame.edge + frame.radius; y: frame.edge }
-            PathQuad { controlX: frame.edge; controlY: frame.edge; x: frame.edge; y: frame.edge + frame.radius }
+            PathSvg { path: frame.metrics.contour(frame.activeEdge, frame.reveal) }
         }
     }
 
-    Item {
-        id: hitArea
+    Repeater {
+        model: 4
 
-        x: 0
-        y: frame.startY + frame.shoulder
-        width: Math.floor(frame.tip)
-        height: frame.metrics.drawerLength - 2 * frame.shoulder
+        Item {
+            id: hitArea
 
-        HoverHandler {
-            id: hover
+            required property int index
 
-            enabled: hitArea.height > 0
-            onHoveredChanged: {
-                if (hovered && frame.phase === "collapsing")
-                    frame.open = true;
+            readonly property bool horizontal: index === FrameGeometry.Top || index === FrameGeometry.Bottom
+            readonly property real reveal: index === frame.activeEdge ? frame.reveal : 0
+            readonly property rect trigger: frame.metrics.drawerBounds(index, 0)
+            readonly property rect bounds: frame.metrics.drawerBounds(index, reveal)
+
+            x: bounds.x
+            y: bounds.y
+            width: bounds.width
+            height: bounds.height
+
+            HoverHandler {
+                id: hover
+
+                enabled: hitArea.width > 0 && hitArea.height > 0
+                margin: 0
+                onHoveredChanged: {
+                    if (hovered)
+                        frame.hoveredEdge = hitArea.index;
+                    else if (frame.hoveredEdge === hitArea.index)
+                        frame.hoveredEdge = -1;
+                }
             }
-        }
 
-        Timer {
-            interval: 100
-            running: hover.hovered && !frame.open
-            onTriggered: frame.open = true
-        }
+            Rectangle {
+                x: hitArea.trigger.x - hitArea.x + (hitArea.trigger.width - width) / 2
+                y: hitArea.trigger.y - hitArea.y + (hitArea.trigger.height - height) / 2
+                width: Math.min(hitArea.horizontal ? 36 : 3, hitArea.trigger.width)
+                height: Math.min(hitArea.horizontal ? 3 : 36, hitArea.trigger.height)
+                radius: 1.5
+                color: hover.hovered ? frame.accent : frame.muted
+                opacity: 1 - hitArea.reveal
+            }
 
-        Timer {
-            interval: 200
-            running: !hover.hovered && frame.open
-            onTriggered: frame.open = false
-        }
-
-        Rectangle {
-            anchors.centerIn: parent
-            width: Math.min(3, hitArea.width)
-            height: Math.min(36, hitArea.height)
-            radius: 1.5
-            color: hover.hovered ? frame.accent : frame.muted
-            opacity: 1 - frame.reveal
-        }
-
-        Text {
-            anchors.centerIn: parent
-            text: qsTr("Limbus")
-            textFormat: Text.PlainText
-            color: frame.foreground
-            opacity: Math.min(1, Math.max(0, (hitArea.width - implicitWidth - 8) / 24))
-            visible: opacity > 0 && height <= hitArea.height
+            Text {
+                anchors.centerIn: parent
+                text: qsTr("Limbus")
+                textFormat: Text.PlainText
+                color: frame.foreground
+                opacity: hitArea.reveal
+                visible: opacity > 0
+                    && implicitWidth + 8 <= (hitArea.horizontal ? hitArea.trigger.width : hitArea.width)
+                    && height + 8 <= (hitArea.horizontal ? hitArea.height : hitArea.trigger.height)
+            }
         }
     }
 }

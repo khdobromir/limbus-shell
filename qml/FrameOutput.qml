@@ -1,4 +1,7 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
+import QtQml.Models
 import Quickshell
 import Quickshell.Wayland
 import Limbus.Core
@@ -29,8 +32,23 @@ Scope {
         keyboardFocus: WlrKeyboardFocus.None
         namespace: output.settings.glass ? "limbus-glass" : "limbus-solid"
 
-        // Only the flat middle of the drawer accepts input, including during animation.
-        mask: Region { item: view.hoverArea }
+        mask: Region { id: inputMask }
+
+        Instantiator {
+            model: view.inputRects.length
+            delegate: Region {
+                id: band
+
+                required property int index
+                readonly property rect bounds: view.inputRects[band.index]
+
+                x: bounds.x
+                y: bounds.y
+                width: bounds.width
+                height: bounds.height
+            }
+            onObjectAdded: (index, object) => inputMask.regions.push(object)
+        }
 
         FrameView {
             id: view

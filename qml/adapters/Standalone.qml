@@ -5,8 +5,8 @@ QtObject {
     id: settings
 
     readonly property bool glass: Quickshell.env("LIMBUS_MATERIAL") === "glass"
-    readonly property int thickness: dimension("LIMBUS_THICKNESS", 24)
-    readonly property int radius: dimension("LIMBUS_RADIUS", 20)
+    readonly property int thickness: dimension("LIMBUS_THICKNESS", 15)
+    readonly property int radius: dimension("LIMBUS_RADIUS", 16)
     readonly property int drawerDepth: dimension("LIMBUS_DRAWER_DEPTH", 280)
     readonly property int drawerLength: dimension("LIMBUS_DRAWER_LENGTH", 360)
 

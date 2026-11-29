@@ -5,7 +5,7 @@ Implement one requested stage at a time. These are scope boundaries, not a reque
 | Stage | Deliverable |
 | --- | --- |
 | 01 — Technical Foundation | Verify the installed stack; native QML module and local CMake/CTest presets; isolated standalone launch; minimal four-edge frame, fixed reservation, one hover drawer, click-through, basic Solid/Glass and adapter boundary. Investigate surface architecture and measure a baseline. |
-| 02 — Edge Geometry | Continuous organic contours and clean corners; sizing, logical scale and multi-output geometry. |
+| 02 — Edge Geometry | 15 px continuous frame, clamped logical geometry, a section on each edge, and a shared contour and input mask. Verified with two virtual outputs at mixed scale. |
 | 03 — Morphing Engine | Reusable hover drawers, reversible transitions, stable input regions and interactions. |
 | 04 — Material & Theme System | Shared Solid/Glass components, compositor blur where supported, live system theme inheritance and fallback. |
 | 05 — Workspaces & Windows | Workspace and window navigation and management. |
@@ -17,4 +17,4 @@ Implement one requested stage at a time. These are scope boundaries, not a reque
 | 11 — Platform Integration | Omarchy and Standalone installation/integration; reversible replacement and verified compatibility. |
 | 12 — Optimization & Release | Targeted profiling, stability, portability checks and release documentation. |
 
-Stage 01 is complete. The prototype passed local checks and representative Hyprland acceptance in an isolated session. See the [architecture note](ARCHITECTURE.md) for the measured baseline and remaining platform limits.
+Stages 01 and 02 are complete. Stage 02 passed local checks and isolated Wayland acceptance. The Hyprland fullscreen and blur checks for Stage 02 are listed in [manual acceptance](README.md#manual-acceptance). See the [architecture note](ARCHITECTURE.md) for the baseline and focused comparison.
