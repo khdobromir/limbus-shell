@@ -25,6 +25,7 @@ target_link_libraries(limbuscore PRIVATE Qt6::Quick)
 include(CTest)
 if(BUILD_TESTING)
     find_program(QUICKSHELL_EXECUTABLE NAMES quickshell qs REQUIRED)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
     qt_add_executable(geometry_test tests/geometry_test.cpp)
     set_target_properties(geometry_test PROPERTIES QT_QML_MODULE_NO_IMPORT_SCAN TRUE)
     target_link_libraries(geometry_test PRIVATE Qt6::Qml)
@@ -33,6 +34,9 @@ if(BUILD_TESTING)
     add_test(NAME omarchy-theme-reload COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/tests/theme_reload.sh"
         "${QUICKSHELL_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}")
     set_tests_properties(omarchy-theme-reload PROPERTIES TIMEOUT 20)
+    add_test(NAME omarchy-replacement-supervisor COMMAND Python3::Interpreter -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/replacement_test.py")
+    set_tests_properties(omarchy-replacement-supervisor PROPERTIES TIMEOUT 10)
 
     add_test(NAME qml-lint COMMAND Qt6::qmllint -I "${qml_import_root}" --max-warnings 0
         "${CMAKE_CURRENT_SOURCE_DIR}/src/FrameView.qml"

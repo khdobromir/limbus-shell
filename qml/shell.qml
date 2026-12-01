@@ -42,8 +42,8 @@ ShellRoot {
             const result = {};
             for (const instance of screenOutputs.instances) {
                 const output = instance as FrameOutput;
-                if (output.monitor && output.collapsedThickness > 0)
-                    result[output.screen.name] = output.collapsedThickness;
+                if (output.monitor && output.reservation.some(thickness => thickness > 0))
+                    result[output.screen.name] = output.reservation;
             }
             return JSON.stringify(result);
         }

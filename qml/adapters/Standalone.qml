@@ -5,6 +5,7 @@ QtObject {
     id: settings
 
     readonly property int thickness: dimension("LIMBUS_THICKNESS", 15)
+    readonly property int primaryWidth: dimension("LIMBUS_PRIMARY_WIDTH", 40)
     readonly property int radius: dimension("LIMBUS_RADIUS", 16)
     readonly property int drawerDepth: dimension("LIMBUS_DRAWER_DEPTH", 280)
     readonly property int drawerLength: dimension("LIMBUS_DRAWER_LENGTH", 360)

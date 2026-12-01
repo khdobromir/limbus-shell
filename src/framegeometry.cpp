@@ -15,6 +15,18 @@ constexpr int edgeCount = 4;
 constexpr int shoulderBands = 16;
 constexpr int rectsPerSection = 1 + shoulderBands;
 
+void fitOppositeEdges(int &first, int &second, int dimension)
+{
+    first = std::max(first, 0);
+    second = std::max(second, 0);
+    const qint64 total = qint64(first) + second;
+    const int available = dimension - 1;
+    if (total > available) {
+        first = static_cast<int>((qint64(available) * first + total / 2) / total);
+        second = available - first;
+    }
+}
+
 // Three equal-length cubics joined with continuous curvature and zero curvature at both ends.
 constexpr std::array<qreal, 10> shoulderProfile{0, 0, 0, 1.0 / 6, 1.0 / 3, 2.0 / 3, 5.0 / 6, 1, 1, 1};
 
@@ -57,7 +69,7 @@ qreal shoulderDepth(qreal fraction)
 }
 }
 
-FrameLayout FrameGeometry::layout(QSizeF output, int thickness, int radius,
+FrameLayout FrameGeometry::layout(QSizeF output, int top, int right, int bottom, int left, int radius,
                                   const QList<FrameSectionSpec> &sections) const
 {
     FrameLayout frame;
@@ -68,37 +80,48 @@ FrameLayout FrameGeometry::layout(QSizeF output, int thickness, int radius,
         return frame;
 
     frame.size = QSize(static_cast<int>(output.width()), static_cast<int>(output.height()));
-    const int smallest = std::min(frame.size.width(), frame.size.height());
-    frame.thickness = std::clamp(thickness, 0, (smallest - 1) / 2);
-    frame.radius = std::clamp(radius, 0, (smallest - 2 * frame.thickness) / 2);
+    frame.edges = {top, right, bottom, left};
+    fitOppositeEdges(frame.edges[Left], frame.edges[Right], frame.size.width());
+    fitOppositeEdges(frame.edges[Top], frame.edges[Bottom], frame.size.height());
+    frame.radius = std::clamp(radius, 0, std::min(frame.size.width() - frame.edges[Left] - frame.edges[Right],
+                                                frame.size.height() - frame.edges[Top] - frame.edges[Bottom]) / 2);
     for (int edge = 0; edge < edgeCount; ++edge) {
         const int along = edgeLength(frame.size, edge);
         const int across = edgeLength(frame.size, (edge + 1) % edgeCount);
-        const int corner = frame.thickness + frame.radius;
+        const int thickness = frame.edges[edge];
+        if (thickness == 0)
+            continue;
+        const int previous = frame.edges[(edge + 3) % edgeCount];
+        const int next = frame.edges[(edge + 1) % edgeCount];
+        const int opposite = frame.edges[(edge + 2) % edgeCount];
+        const int firstTangent = previous + frame.radius;
+        const int lastTangent = along - next - frame.radius;
         QList<std::pair<int, qsizetype>> centers;
         for (qsizetype index = 0; index < sections.size(); ++index) {
             const auto &section = sections[index];
-            if (section.edge != edge || section.length < 4 || section.depth <= frame.thickness
+            if (section.edge != edge || section.length < 4 || (section.depth <= thickness && !section.activationLength)
                 || !std::isfinite(section.position))
                 continue;
             const int position = qRound(std::clamp(section.position, 0.0, 1.0) * along);
             const int clockwise = edge == Bottom || edge == Left ? along - position : position;
-            centers.append({std::clamp(clockwise, corner, along - corner), index});
+            centers.append({std::clamp(clockwise, firstTangent, lastTangent), index});
         }
         std::ranges::sort(centers);
 
-        int first = corner;
+        int first = firstTangent;
         for (qsizetype i = 0; i < centers.size(); ++i) {
             const auto [center, index] = centers[i];
             const int last = i + 1 < centers.size() ? std::midpoint(center, centers[i + 1].first)
-                                                    : along - corner;
+                                                    : lastTangent;
             const auto &section = sections[index];
             const int span = std::min(section.length, last - first);
             const int start = std::clamp(center - span / 2, first, last - span);
             first = last;
-            // Midpoints separate neighbors. Diagonals and the output midpoint separate edges.
-            const int reach = std::min({section.depth, start, along - start - span, (across - 1) / 2});
-            if (frame.thickness == 0 || reach <= frame.thickness || span < 4)
+            // Divide the inner opening by its corner diagonals and midlines.
+            const int clearance = std::min({start - previous, along - next - start - span,
+                                            (across - thickness - opposite - 1) / 2});
+            const int reach = std::min(section.depth, thickness + clearance);
+            if (span < 4 || (reach <= thickness && section.activationLength <= 0))
                 continue;
 
             const qreal fraction = std::isfinite(section.shoulderFraction)
@@ -107,11 +130,21 @@ FrameLayout FrameGeometry::layout(QSizeF output, int thickness, int radius,
             const int plateau = span - 2 * shoulder;
             const int activation = section.activationLength > 0 ? std::min(section.activationLength, plateau)
                                                                 : plateau;
-            frame.drawers[index] = {edge, start, span, reach, shoulder, activation};
+            frame.drawers[index] = {edge, start, span, std::max(thickness, reach), shoulder, activation};
             frame.edgeSections[edge].append(index);
         }
     }
     return frame;
+}
+
+bool FrameLayout::visible() const
+{
+    return std::ranges::any_of(edges, [](int depth) { return depth > 0; });
+}
+
+int FrameLayout::thickness(int edge) const
+{
+    return edge >= 0 && edge < edgeCount ? edges[edge] : 0;
 }
 
 QRectF FrameLayout::activationBounds(int index) const
@@ -121,7 +154,7 @@ QRectF FrameLayout::activationBounds(int index) const
         return {};
 
     return edgeRect(size, drawer.edge, drawer.start + (drawer.length - drawer.activationLength) / 2,
-                    drawer.activationLength, thickness);
+                    drawer.activationLength, edges[drawer.edge]);
 }
 
 QRectF FrameLayout::contentBounds(int index, qreal reveal) const
@@ -130,6 +163,9 @@ QRectF FrameLayout::contentBounds(int index, qreal reveal) const
     if (drawer.length == 0)
         return {};
 
+    const int thickness = edges[drawer.edge];
+    if (drawer.depth == thickness)
+        return {};
     return edgeRect(size, drawer.edge, drawer.start + drawer.shoulder, drawer.length - 2 * drawer.shoulder,
                     thickness + extension(drawer, thickness, reveal));
 }
@@ -144,6 +180,7 @@ QList<QRectF> FrameLayout::inputRects(const QList<qreal> &progress) const
 
         const auto offset = index * rectsPerSection;
         rects[offset] = activationBounds(static_cast<int>(index));
+        const int thickness = edges[drawer.edge];
         const qreal extra = extension(drawer, thickness, progress.value(index));
         if (extra <= 0)
             continue;
@@ -174,16 +211,17 @@ int FrameLayout::sectionAt(QPointF point, const QList<QRectF> &rects) const
 
 QString FrameLayout::contour(const QList<qreal> &progress) const
 {
-    if (thickness == 0)
+    if (!visible())
         return {};
 
     QString path;
     QTextStream stream(&path);
     stream.setRealNumberPrecision(std::numeric_limits<qreal>::max_digits10);
     stream << "M0 0 H" << size.width() << " V" << size.height() << " H0 Z M"
-           << thickness + radius << ' ' << thickness;
+           << edges[Left] + radius << ' ' << edges[Top];
 
     for (int edge = 0; edge < edgeCount; ++edge) {
+        const int thickness = edges[edge];
         const auto point = [&](qreal along, qreal inward) {
             const auto mapped = edgePoint(size, edge, along, inward);
             stream << ' ' << mapped.x() << ' ' << mapped.y();
@@ -212,7 +250,7 @@ QString FrameLayout::contour(const QList<qreal> &progress) const
             }
         }
 
-        const int corner = edgeLength(size, edge) - thickness;
+        const int corner = edgeLength(size, edge) - edges[(edge + 1) % edgeCount];
         stream << " L";
         point(corner - radius, thickness);
         if (radius > 0) {

@@ -1,12 +1,12 @@
 # Limbus
 
-Limbus is a theme-independent desktop shell for Hyprland. Its continuous 15-pixel frame contains workspace and focused-window indicators, an expandable window list, and fixed workspace reservation. Solid and Liquid Glass share a palette that can follow the active Omarchy theme. See the [architecture and baseline](ARCHITECTURE.md) and the [roadmap](ROADMAP.md).
+Limbus is a theme-independent desktop shell for Hyprland. A 40-logical-pixel primary bar on the left joins the 15-pixel top, right and bottom edges in one continuous frame. The left bar contains workspace navigation and the focused app indicator. Its workspace drawer opens inward over windows. Solid and Liquid Glass share the same geometry and can follow the active Omarchy palette. See the [architecture and baseline](ARCHITECTURE.md) and the [roadmap](ROADMAP.md).
 
 ## Build and check
 
 Use CMake 4.2+, Ninja, Clang with support for `-std=c++26`, Qt 6.8+ with Qt Quick, QML and Wayland, and Quickshell 0.3.2 with layer-shell support. Build against the same Qt kit used by Quickshell. The validated combination is Qt 6.12.1, Quickshell 0.3.2 and Hyprland 0.57.2.
 
-On Arch-based systems the package set is `clang cmake ninja qt6-base qt6-declarative qt6-wayland quickshell hyprland`. If any are missing, install the missing packages with `sudo pacman -S --needed <missing-packages>` using the same repositories as the compositor and Quickshell. Building and running Limbus use no elevated privileges or system installation.
+On Arch-based systems the package set is `clang cmake ninja qt6-base qt6-declarative qt6-wayland quickshell hyprland python`. If any are missing, install the missing packages with `sudo pacman -S --needed <missing-packages>` using the same repositories as the compositor and Quickshell. Building and running Limbus use no elevated privileges or system installation.
 
 ```sh
 cmake --preset release
@@ -14,7 +14,7 @@ cmake --build --preset release
 ctest --preset release
 ```
 
-Use `debug` in all three commands for Debug. CTest checks geometry, dynamic QML import, theme replacement in a temporary directory, and `qmllint`.
+Use `debug` in all three commands for Debug. CTest uses Quickshell and Python 3 to check geometry, dynamic QML import, theme replacement, supervisor recovery with isolated fixtures, and `qmllint`.
 
 ## Run and stop
 
@@ -36,17 +36,18 @@ Prefix the launch command with any startup settings from the table.
 | Setting | Default or accepted values |
 | --- | --- |
 | `LIMBUS_MATERIAL` | `solid` (default) or `glass` |
-| `LIMBUS_THICKNESS`, `LIMBUS_RADIUS` | 15 and 16 logical px |
+| `LIMBUS_PRIMARY_WIDTH` | 40 logical px for the left edge |
+| `LIMBUS_THICKNESS`, `LIMBUS_RADIUS` | 15 logical px on the other three edges and a 16 px inner corner radius |
 | `LIMBUS_DRAWER_DEPTH`, `LIMBUS_DRAWER_LENGTH` | Demo size references of 280 logical px inward and 360 px along the edge. Individual sections are sized relative to these values and constrained to the available space. |
 | `LIMBUS_EXPAND_MS`, `LIMBUS_COLLAPSE_MS` | 220 and 180 ms for full travel |
 | `LIMBUS_HOVER_MS`, `LIMBUS_LEAVE_MS` | 100 ms before expansion and 200 ms before collapse |
 | `LIMBUS_ANIMATIONS` | Set to `0` for immediate geometry changes after the hover delays |
 | `LIMBUS_GLASS_OPACITY` | 0.85, range 0.1–1 |
 | `LIMBUS_GLASS_OUTLINE_OPACITY` | 0.15, range 0–1. Use 0 to hide the outline. |
-| `LIMBUS_THEME` | Standalone by default. Set to `omarchy` to follow the active `colors.toml`. |
+| `LIMBUS_THEME` | Independent launch defaults to `standalone`. Replacement defaults to `omarchy` and follows the active `colors.toml`. |
 | `LIMBUS_BACKGROUND`, `LIMBUS_FOREGROUND`, `LIMBUS_ACCENT`, `LIMBUS_MUTED`, `LIMBUS_BORDER` | Standalone palette overrides in `#RRGGBB` form, also used for missing Omarchy colors. |
 
-Restart Limbus to change launch settings. In Omarchy mode, a palette with valid top-level `background` and `foreground` colors takes precedence and updates all outputs on file changes. Optional colors use the system value when available, then a valid environment override, then a default based on the active background. Omarchy's `muted` tints the primary text color to keep secondary text readable. Limbus keeps the last valid palette through missing or incomplete files and uses the standalone palette until the first valid load. Standalone mode requires only the normal Quickshell dependencies.
+Restart Limbus to change launch settings. On small outputs the frame fits the available space and the workspace list shows fewer items. The drawer needs enough space for its controls. In Omarchy mode, a palette with valid top-level `background` and `foreground` colors takes precedence and updates all outputs on file changes. Optional colors use the system value when available, then a valid environment override, then a default based on the active background. Omarchy's `muted` tints the primary text color to keep secondary text readable. Limbus keeps the last valid palette through missing or incomplete files and uses the standalone palette until the first valid load. Standalone mode requires only the normal Quickshell dependencies.
 
 ### Optional Hyprland blur
 
@@ -64,21 +65,24 @@ Remove the rule and reload to undo it. Restore the former global blur setting if
 
 ## Workspaces and windows
 
-- Click a workspace in the upper-left strip or scroll there to step through the existing normal workspaces on that output. An outline marks the active workspace, brighter text marks occupied workspaces, and an urgent marker also tints the overflow count when needed. The strip stays fixed in width. Hover it to see the full scrollable list with window counts.
-- Click a window title to focus it, or click **×** for the application's normal close operation. **↗** selects the window for moving. Click an existing destination in the left list to move it without following it. **Cancel move** or leaving the drawer cancels that selection once the drawer closes.
-- Hyprland exposes instantiated workspaces, including empty persistent ones. A non-persistent workspace may disappear once empty and inactive. Named workspaces appear alongside numbered ones. A visible special workspace supplies the window list while open and stays outside navigation and move destinations. Only the focused output shows the focused window's name.
+- Click a workspace in the vertical list or scroll there to step through the existing normal workspaces on that output. An outline marks the active workspace. Bright and muted text distinguish occupied and empty workspaces. Urgency also tints the overflow count when an urgent workspace is outside the visible list.
+- The focused output displays the active app icon below its workspaces when a desktop entry supplies one. A dot marks a focused window without an icon. Hover the list to open the drawer inward and see workspace counts and window titles.
+- Click a window title to focus it, or click **×** for the application's normal close operation. **↗** selects the window for moving. Click an existing destination in the workspace list to move it without following it. **Cancel** clears the selection. Leaving the drawer also clears it once the drawer closes.
+- Hyprland exposes instantiated workspaces, including empty persistent ones. A non-persistent workspace may disappear once empty and inactive. Named workspaces appear alongside numbered ones. A visible special workspace supplies the window list while open and stays outside navigation and move destinations.
 
 ## Temporarily replace Omarchy Shell
 
 From an independent terminal inside the unlocked Hyprland session, build Limbus and stop any independent Limbus instance. Run the replacement supervisor with Python 3 available.
 
 ```sh
-LIMBUS_THEME=omarchy scripts/replace-omarchy
+scripts/replace-omarchy
 ```
 
-The supervisor checks the Hyprland instance and Wayland display, starts Limbus with hidden surfaces to validate the configuration and imports, and records the original state in `$XDG_RUNTIME_DIR`. It accepts the inspected Omarchy launcher shipped with Omarchy `4.6.0.r8716.g6501897` and verifies the running shell belongs to it. An unknown launcher, ambiguous process state, or an active or pending lock stops the handoff. Once Omarchy has exited, the supervisor checks that Limbus stays up and that its own visual layer and four reservations are present on every output.
+The supervisor checks the Hyprland instance and Wayland display, starts Limbus with hidden surfaces to validate the configuration and imports, and records the original state in `$XDG_RUNTIME_DIR`. It accepts the inspected Omarchy launcher shipped with Omarchy `4.6.0.r8716.g6501897` and verifies the running shell belongs to it. Registry candidates and launchers must belong to both the selected Wayland display and the Hyprland session. An unknown launcher, ambiguous process state, or an active or pending lock stops the handoff. Once Omarchy has exited, the supervisor checks that Limbus stays up and that each output has its visual layer and expected edge reservations.
 
-Press Ctrl+C from the supervisor's terminal to exit and restore Omarchy. A clean Limbus exit, unexpected exit, SIGTERM, SIGHUP, or startup failure also triggers restoration. If Omarchy was already stopped, it stays stopped. During replacement, services hosted inside Omarchy Shell, including its lock screen, idle lock integration, notifications, polkit agent, wallpaper and shell shortcuts, are unavailable. Keep replacement attended, and exit it before locking or suspending. Independently running session services continue under their own supervisors.
+Press Ctrl+C from the supervisor's terminal to exit and restore Omarchy. A clean Limbus exit, unexpected exit, SIGTERM, SIGHUP, or startup failure also triggers restoration. If Omarchy was originally running, recovery clears the record only after the session's Omarchy instance confirms `shell desktopReady`, including when it is already registered. Otherwise the record remains available for another recovery attempt. If Omarchy was already stopped, it stays stopped.
+
+Replacement is an attended experiment. Services hosted inside Omarchy Shell, including its lock screen, idle lock integration, notifications, polkit agent, wallpaper and shell shortcuts, are unavailable during handoff. Exit replacement before locking or suspending. Independently running session services continue under their own supervisors. Persistent replacement requires the essential session services in the [roadmap](ROADMAP.md).
 
 If the supervisor was force-killed or restoration failed, run this from another terminal in the same session.
 
@@ -86,7 +90,7 @@ If the supervisor was force-killed or restoration failed, run this from another 
 scripts/replace-omarchy --recover
 ```
 
-From a TTY, use `hyprctl -j instances` to identify the original running compositor. Then run the same command from the repository with `HYPRLAND_INSTANCE_SIGNATURE=<instance>` and the session's `XDG_RUNTIME_DIR` (usually `/run/user/$(id -u)`). Recovery uses the target display and original state in the runtime record. It refuses while a replacement supervisor still owns the session. A complete session failure requires logging in again. A force-kill during startup can leave an instance that had yet to register. Inspect `quickshell list -a` in the original session and, if necessary, use `quickshell kill -i <exact-Limbus-instance-id>` for that checkout.
+From a TTY, use `hyprctl -j instances` to identify the original running compositor. Then run the same command from the repository with `HYPRLAND_INSTANCE_SIGNATURE=<instance>` and the session's `XDG_RUNTIME_DIR` (usually `/run/user/$(id -u)`). Recovery uses the target display and original state in the runtime record. It refuses while a replacement supervisor still owns the session. A complete session failure requires logging in again. A force-kill during startup can leave an unrecorded Limbus instance. From the original Wayland session, use `quickshell list -j -p "$PWD/qml/shell.qml"` to identify that checkout's instance, then `quickshell kill -i <exact-Limbus-instance-id>` if needed. Retry recovery after it exits.
 
 ### Optional Hyprland appearance
 
@@ -108,15 +112,26 @@ hyprctl eval 'if limbus_appearance_preview then hl.config(limbus_appearance_prev
 
 ### Manual acceptance
 
-1. With two tiled windows open, capture `hyprctl -j monitors` and `hyprctl -j clients`. Launch Limbus and verify that the 15-logical-pixel frame is flush with all four edges and continuous at the corners. On an otherwise unreserved output, `reserved` reads `[15,15,15,15]`. With an existing bar, compare against the pre-launch baseline.
-2. Hover the workspace strip and the four remaining markers. Move into the drawer and onto a curved shoulder. Leave, then return while it is closing. The same section should resume opening without a jump.
+1. With two tiled windows open, capture `hyprctl -j monitors` and `hyprctl -j clients`. Launch Limbus and check the flush frame, continuous corners, and the 40 px left bar with three 15 px edges. On an otherwise unreserved output, `reserved` reads `[40,15,15,15]` in left, top, right, bottom order. With an existing bar, compare against the pre-launch baseline. Restart with `LIMBUS_PRIMARY_WIDTH=48` to check the left edge independently.
+2. Hover the vertical workspace strip and the four remaining markers. Move right into the workspace drawer and onto a curved shoulder. Leave, then return while it is closing. The same section should resume opening without a jump. Check that text and controls stay within the flat part of the expanding contour.
 3. Move between the two top markers and then to a different edge. The old section should retreat as the new one opens. Sweep across the markers without pausing, then stop on one and check that only the final section stays open.
 4. Compare reservation and tiled window geometry before, during and after a transition. Click a window in the transparent center and in the area an expanded section has just vacated. Check that the application keeps keyboard focus during hover. Enter true fullscreen to check stacking. Stop Limbus and verify that the pre-launch reservation returns.
 5. Repeat with `LIMBUS_MATERIAL=glass`. With the optional rule, open a section over a patterned window and check that the exposed center stays clear.
-6. With `LIMBUS_THEME=omarchy`, open a preview and click **Select**. Switch between light and dark palettes while Limbus runs. Check the open section, selection, all outputs, reservation and tiled window geometry. To exercise failure and recovery, launch with `HOME` pointing to a test directory and place copies of palettes under `.local/state/omarchy/current/theme/`. Try a missing or incomplete `colors.toml`, then replace the file, the directory, and a symlink used as the theme directory.
+6. Follow [Omarchy theme switching](#omarchy-theme-switching) in an independent launch and during an attended replacement.
 7. With two disposable windows and two existing workspaces, switch by clicking, scrolling and using a compositor shortcut. Focus one window from the list, move it with **↗**, then close it with **×** in the destination. Compare `hyprctl -j activeworkspace` and `hyprctl -j clients`. Verify the frame remains on the empty workspace. With two outputs, switch each independently and confirm title changes follow focus.
-8. For explicit replacement acceptance, run `scripts/replace-omarchy` from an independent terminal. Compare `quickshell list -a`, `hyprctl -j layers` and `hyprctl -j monitors` with the initial state. Press Ctrl+C and confirm the Omarchy bar is back and `omarchy-shell shell ping` returns `ok`.
+8. For explicit replacement acceptance, run `scripts/replace-omarchy` from an independent terminal. Compare `hyprctl -j layers` and `hyprctl -j monitors` with the initial state. Press Ctrl+C and confirm the Omarchy bar is back and `omarchy-shell shell desktopReady` returns `true`.
 
 Each marker indicates a permanent activation band. Each expanding or collapsing section contributes up to 16 rectangles to the input mask, including its curved shoulders. Pointer input can extend slightly beyond the visible curve at the band boundaries. Decorative stretches of the frame pass input through. The compositor owns blur and fullscreen stacking.
 
 On Hyprland 0.57.2 with `input.follow_mouse = 0`, crossing from Limbus into an unfocused window can leave pointer focus on the layer. The section may stay open until the compositor sends another pointer event. Mode 2 delivers pointer transitions while keeping keyboard focus separate. See the [Hyprland focus options](https://wiki.hypr.land/0.57.0/configuring/core/config-options/#follow-mouse).
+
+### Omarchy theme switching
+
+Record the current theme with `cat ~/.local/state/omarchy/current/theme.name`. Launch independently with `LIMBUS_THEME=omarchy`, or start an attended replacement with `scripts/replace-omarchy`. From a second terminal in the same session, choose an installed light and dark theme using `omarchy theme list`.
+
+```sh
+omarchy theme set "Catppuccin Latte"
+omarchy theme set "Tokyo Night"
+```
+
+Inspect the frame and an open drawer after each switch. Check every output while Limbus stays running and confirm that the reservation is unchanged. Set the recorded theme again when finished. During replacement, the CLI writes the palette even with Omarchy Shell stopped. Omarchy's own palette and wallpaper transitions use its Shell IPC.

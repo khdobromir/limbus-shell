@@ -33,10 +33,12 @@ struct FrameLayout
 {
     Q_GADGET
     QML_VALUE_TYPE(frameLayout)
-    Q_PROPERTY(int thickness MEMBER thickness CONSTANT)
+    Q_PROPERTY(bool visible READ visible CONSTANT)
     Q_PROPERTY(int radius MEMBER radius CONSTANT)
 
 public:
+    bool visible() const;
+    Q_INVOKABLE int thickness(int edge) const;
     Q_INVOKABLE QRectF activationBounds(int index) const;
     Q_INVOKABLE QRectF contentBounds(int index, qreal reveal) const;
     Q_INVOKABLE QList<QRectF> inputRects(const QList<qreal> &progress) const;
@@ -53,7 +55,7 @@ public:
     };
 
     QSize size;
-    int thickness = 0;
+    std::array<int, 4> edges{};
     int radius = 0;
     QList<Drawer> drawers;
     std::array<QList<qsizetype>, 4> edgeSections;
@@ -71,6 +73,6 @@ public:
     enum Edge : int { Top, Right, Bottom, Left };
     Q_ENUM(Edge)
 
-    Q_INVOKABLE FrameLayout layout(QSizeF output, int thickness, int radius,
+    Q_INVOKABLE FrameLayout layout(QSizeF output, int top, int right, int bottom, int left, int radius,
                                    const QList<FrameSectionSpec> &sections) const;
 };

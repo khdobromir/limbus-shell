@@ -2,7 +2,9 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls.Basic as Basic
+import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Widgets
 import "adapters"
 
 Item {
@@ -12,8 +14,13 @@ Item {
     required property HyprlandState desktop
     required property list<HyprlandWorkspace> workspaces
     required property HyprlandWorkspace activeWorkspace
+    required property HyprlandToplevel focusedWindow
 
-    readonly property int capacity: Math.floor(width / 30)
+    readonly property DesktopEntry application: desktop.desktopEntry(focusedWindow)
+    readonly property int slotHeight: 28
+    readonly property int slotWidth: Math.min(width, 32)
+    readonly property bool showWindow: focusedWindow !== null && height >= 2 * slotHeight
+    readonly property int capacity: Math.floor(height / slotHeight) - (showWindow ? 1 : 0)
     readonly property bool overflow: workspaces.length > capacity
     readonly property bool showCount: overflow && capacity >= 2
     readonly property int slots: Math.min(workspaces.length, capacity - (showCount ? 1 : 0))
@@ -23,8 +30,9 @@ Item {
         (index < start || index >= start + slots) && workspace.urgent)
     property real wheelRemainder: 0
 
-    Row {
-        anchors.centerIn: parent
+    Column {
+        anchors.top: parent.top
+        anchors.horizontalCenter: parent.horizontalCenter
 
         Repeater {
             model: strip.slots
@@ -40,8 +48,8 @@ Item {
                         ? strip.visualStyle.foreground : strip.visualStyle.muted
                 property HyprlandWorkspace pressedWorkspace
 
-                width: 30
-                height: strip.height
+                width: strip.slotWidth
+                height: strip.slotHeight
                 enabled: workspace !== null
                 text: workspace?.name ?? ""
                 hoverEnabled: true
@@ -49,7 +57,7 @@ Item {
                 contentItem: Text {
                     text: pill.text
                     textFormat: Text.PlainText
-                    font.pixelSize: Math.min(11, Math.max(1, pill.height - 2))
+                    font.pixelSize: 12
                     font.bold: pill.selected
                     color: pill.ink
                     horizontalAlignment: Text.AlignHCenter
@@ -62,7 +70,7 @@ Item {
                     visible: pill.hovered || pill.selected || pill.workspace?.urgent === true
                     anchors.fill: parent
                     anchors.margins: 1
-                    radius: height / 2
+                    radius: strip.visualStyle.componentRadius
                     border.color: pill.workspace?.urgent ? strip.visualStyle.urgent : strip.visualStyle.accent
                     border.width: pill.selected || pill.workspace?.urgent ? 1 : 0
                     color: pill.hovered ? strip.visualStyle.hover : "transparent"
@@ -78,14 +86,41 @@ Item {
 
         Text {
             visible: strip.showCount
-            width: 30
-            height: strip.height
+            width: strip.slotWidth
+            height: strip.slotHeight
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
-            font.pixelSize: Math.min(10, Math.max(1, height - 2))
+            font.pixelSize: 11
             color: strip.urgentOverflow ? strip.visualStyle.urgent : strip.visualStyle.muted
-            text: "+" + (strip.workspaces.length - strip.slots)
+            text: qsTr("+%1").arg(strip.workspaces.length - strip.slots)
             elide: Text.ElideRight
+        }
+
+        Item {
+            visible: strip.showWindow
+            width: strip.slotWidth
+            height: strip.slotHeight
+            Accessible.role: Accessible.StaticText
+            Accessible.name: strip.desktop.windowName(strip.focusedWindow, strip.application)
+
+            IconImage {
+                id: appIcon
+
+                anchors.centerIn: parent
+                implicitSize: Math.min(18, strip.slotWidth)
+                source: strip.application?.icon ? Quickshell.iconPath(strip.application.icon, true) : ""
+            }
+
+            Text {
+                anchors.centerIn: parent
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                visible: appIcon.status !== Image.Ready
+                text: qsTr("●")
+                elide: Text.ElideRight
+                color: strip.visualStyle.foreground
+                Accessible.ignored: true
+            }
         }
     }
 

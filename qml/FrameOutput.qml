@@ -18,7 +18,11 @@ Scope {
     required property HyprlandState desktop
     required property bool mapSurfaces
 
-    readonly property int collapsedThickness: view.metrics.thickness
+    // Same order as Hyprland's monitor reservation array.
+    readonly property list<int> reservation: [
+        view.metrics.thickness(FrameGeometry.Left), view.metrics.thickness(FrameGeometry.Top),
+        view.metrics.thickness(FrameGeometry.Right), view.metrics.thickness(FrameGeometry.Bottom)
+    ]
     readonly property size outputSize: Qt.size(screen?.width ?? 0, screen?.height ?? 0)
     readonly property HyprlandMonitor monitor: desktop.monitorFor(screen)
     readonly property list<HyprlandWorkspace> workspaces: monitor
@@ -31,7 +35,6 @@ Scope {
 
     component OutputReservation: Reservation {
         screen: output.screen
-        thickness: output.collapsedThickness
         visible: output.mapSurfaces && thickness > 0
     }
 
@@ -88,21 +91,21 @@ Scope {
         }
     }
 
-    OutputReservation { edge: Qt.TopEdge }
-    OutputReservation { edge: Qt.RightEdge }
-    OutputReservation { edge: Qt.BottomEdge }
-    OutputReservation { edge: Qt.LeftEdge }
+    OutputReservation { edge: Qt.LeftEdge; thickness: output.reservation[0] }
+    OutputReservation { edge: Qt.TopEdge; thickness: output.reservation[1] }
+    OutputReservation { edge: Qt.RightEdge; thickness: output.reservation[2] }
+    OutputReservation { edge: Qt.BottomEdge; thickness: output.reservation[3] }
 
     WlrLayershell {
         screen: output.screen
-        anchors { top: true; right: true; bottom: true; left: true }
-        visible: output.mapSurfaces && output.collapsedThickness > 0
+        visible: output.mapSurfaces && view.metrics.visible
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
         layer: WlrLayer.Top
         keyboardFocus: WlrKeyboardFocus.None
         namespace: output.visualStyle.glass ? "limbus-glass" : "limbus-solid"
 
+        anchors { top: true; right: true; bottom: true; left: true }
         mask: Region { id: inputMask }
 
         Instantiator {
@@ -127,6 +130,7 @@ Scope {
             anchors.fill: parent
             outputSize: output.outputSize
             thickness: output.settings.thickness
+            primaryWidth: output.settings.primaryWidth
             radius: output.settings.radius
             expandDuration: output.settings.expandDuration
             collapseDuration: output.settings.collapseDuration
@@ -138,18 +142,12 @@ Scope {
             outline: output.visualStyle.outline
 
             sections: [
-                DemoSection {
-                    sectionId: "left"
-                    label: qsTr("Left")
-                    geometry: ({ edge: FrameGeometry.Left,
-                        length: output.settings.drawerLength, depth: output.settings.drawerDepth })
-                },
                 FrameSection {
-                    sectionId: "top-left"
+                    sectionId: "workspaces"
                     loadOnExpand: true
-                    geometry: ({ edge: FrameGeometry.Top, position: 0.34, shoulderFraction: 1 / 6,
-                        activationLength: 210,
-                        length: Math.round(Math.min(output.outputSize.width * 0.34, output.settings.drawerLength * 1.35)),
+                    geometry: ({ edge: FrameGeometry.Left, position: 0.42, shoulderFraction: 1 / 10,
+                        activationLength: 216,
+                        length: Math.round(Math.min(output.outputSize.height * 0.26, output.settings.drawerLength)),
                         depth: output.settings.drawerDepth })
 
                     collapsedContent: WorkspaceStrip {
@@ -157,6 +155,7 @@ Scope {
                         visualStyle: output.visualStyle
                         workspaces: output.workspaces
                         activeWorkspace: output.activeWorkspace
+                        focusedWindow: output.focusedWindow
                     }
 
                     content: WorkspaceDrawer {
@@ -165,8 +164,14 @@ Scope {
                         workspaces: output.workspaces
                         activeWorkspace: output.activeWorkspace
                         specialWorkspace: output.specialWorkspace
-                        collapsedThickness: output.collapsedThickness
+                        primaryWidth: output.reservation[0]
                     }
+                },
+                DemoSection {
+                    sectionId: "top-left"
+                    label: qsTr("Top left")
+                    geometry: ({ edge: FrameGeometry.Top, position: 0.34,
+                        length: output.settings.drawerLength, depth: output.settings.drawerDepth })
                 },
                 DemoSection {
                     sectionId: "top-right"
@@ -189,25 +194,6 @@ Scope {
                         depth: Math.round(output.settings.drawerDepth * 0.55) })
                 }
             ]
-        }
-
-        Text {
-            readonly property rect trigger: view.metrics.activationBounds(1)
-            readonly property rect nextTrigger: view.metrics.activationBounds(2)
-            readonly property DesktopEntry application: output.desktop.desktopEntry(output.focusedWindow)
-
-            x: trigger.x + trigger.width + output.visualStyle.spacing
-            width: Math.max(0, Math.min(240, nextTrigger.x - x - output.visualStyle.spacing))
-            height: output.collapsedThickness
-            visible: trigger.width >= 30 && width >= 32 && height >= 8
-            text: output.focusedWindow
-                ? application?.name || output.desktop.windowName(output.focusedWindow, application)
-                : output.activeWorkspace?.toplevels.values.length === 0 ? qsTr("Empty workspace") : ""
-            textFormat: Text.PlainText
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
-            font.pixelSize: Math.min(11, Math.max(1, height - 2))
-            color: output.focusedWindow ? output.visualStyle.foreground : output.visualStyle.muted
         }
     }
 }

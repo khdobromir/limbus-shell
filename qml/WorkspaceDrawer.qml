@@ -16,7 +16,7 @@ Item {
     required property list<HyprlandWorkspace> workspaces
     required property HyprlandWorkspace activeWorkspace
     required property HyprlandWorkspace specialWorkspace
-    required property int collapsedThickness
+    required property int primaryWidth
 
     readonly property HyprlandWorkspace displayedWorkspace: specialWorkspace ?? activeWorkspace
     property HyprlandToplevel movingWindow
@@ -69,17 +69,20 @@ Item {
     }
 
     RowLayout {
+        id: columns
+
         anchors {
             fill: parent
-            topMargin: drawer.collapsedThickness + 4
+            leftMargin: drawer.primaryWidth + 4
+            topMargin: 4
             bottomMargin: 6
         }
         spacing: 6
-        visible: drawer.width >= 145 && drawer.height >= drawer.collapsedThickness + 55
+        visible: width >= 130 && height >= 55
 
         ColumnLayout {
             Layout.fillHeight: true
-            Layout.preferredWidth: Math.max(58, Math.min(132, drawer.width * 0.32))
+            Layout.preferredWidth: Math.max(46, Math.min(100, columns.width * 0.27))
             Layout.maximumWidth: Layout.preferredWidth
             spacing: 4
 
@@ -87,7 +90,8 @@ Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 24
                 enabled: drawer.moving
-                text: drawer.moving ? qsTr("Cancel move") : qsTr("Spaces")
+                text: drawer.moving ? qsTr("Cancel") : qsTr("Spaces")
+                Accessible.name: drawer.moving ? qsTr("Cancel move") : text
                 font.pixelSize: 12
                 onClicked: drawer.movingWindow = null
             }
@@ -237,6 +241,7 @@ Item {
                         Layout.minimumWidth: 0
                         Layout.fillHeight: true
                         text: windowRow.title
+                        font.pixelSize: 12
                         Accessible.name: windowRow.title
                         selected: windowRow.modelData === drawer.desktop.focusedWindow
                         urgent: windowRow.modelData?.urgent ?? false

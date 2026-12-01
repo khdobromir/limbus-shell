@@ -9,6 +9,7 @@ Item {
 
     required property size outputSize
     required property int thickness
+    required property int primaryWidth
     required property int radius
     required property int expandDuration
     required property int collapseDuration
@@ -20,8 +21,8 @@ Item {
     required property color outline
 
     property list<FrameSection> sections
-    readonly property frameLayout metrics: FrameGeometry.layout(outputSize, thickness, radius,
-        sections.map(section => section.geometry))
+    readonly property frameLayout metrics: FrameGeometry.layout(outputSize,
+        thickness, thickness, thickness, primaryWidth, radius, sections.map(section => section.geometry))
     readonly property list<real> progress: sections.map(section => section.progress)
     readonly property list<rect> inputRects: metrics.inputRects(progress)
     readonly property int hoveredIndex: pointer.hovered
@@ -124,7 +125,8 @@ Item {
                 opacity: Math.max(0, (sectionItem.modelData.progress - 0.2) / 0.8)
                 visible: opacity > 0 && width > 0 && height > 0
                 enabled: visible
-                active: !sectionItem.modelData.loadOnExpand || sectionItem.modelData.progress > 0
+                active: !sectionItem.modelData.loadOnExpand || (width > 0 && height > 0
+                    && sectionItem.modelData.progress > 0)
                 sourceComponent: sectionItem.modelData.content
             }
 

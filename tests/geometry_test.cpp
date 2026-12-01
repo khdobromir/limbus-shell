@@ -25,10 +25,10 @@ int main(int argc, char **argv)
                 { edge: FrameGeometry.Bottom, length: 360, depth: 280 },
                 { edge: FrameGeometry.Left, length: 360, depth: 280, activationLength: 80 }
             ]
-            readonly property frameLayout normal: FrameGeometry.layout(Qt.size(1440, 810), 15, 16, sections)
-            readonly property frameLayout portrait: FrameGeometry.layout(Qt.size(300, 900), 15, 16, sections)
-            readonly property frameLayout small: FrameGeometry.layout(Qt.size(39, 27), 24, 20, sections)
-            readonly property frameLayout invalid: FrameGeometry.layout(Qt.size(0, 0), -1, -2, sections)
+            readonly property frameLayout normal: FrameGeometry.layout(Qt.size(1440, 810), 15, 15, 15, 15, 16, sections)
+            readonly property frameLayout portrait: FrameGeometry.layout(Qt.size(300, 900), 15, 15, 15, 15, 16, sections)
+            readonly property frameLayout small: FrameGeometry.layout(Qt.size(39, 27), 15, 15, 15, 40, 20, sections)
+            readonly property frameLayout invalid: FrameGeometry.layout(Qt.size(0, 0), -1, -1, -1, -1, -2, sections)
 
             readonly property list<frameSection> crowdedSections: [
                 { edge: FrameGeometry.Top, position: 0.65, length: 600, depth: 900 },
@@ -36,14 +36,13 @@ int main(int argc, char **argv)
                 { edge: FrameGeometry.Left, position: 0.2, length: 600, depth: 900 },
                 { edge: FrameGeometry.Bottom, position: 0.35, length: 600, depth: 900 }
             ]
-            readonly property frameLayout crowded: FrameGeometry.layout(Qt.size(800, 600), 15, 16, crowdedSections)
-            readonly property frameLayout workspace: FrameGeometry.layout(Qt.size(1024, 768), 15, 16, [
-                { edge: FrameGeometry.Top, position: 0.34, length: 348, depth: 280,
-                    shoulderFraction: 1 / 6, activationLength: 210 },
-                { edge: FrameGeometry.Top, position: 0.65, length: 360, depth: 280 }
+            readonly property frameLayout crowded: FrameGeometry.layout(Qt.size(800, 600), 15, 15, 15, 40, 16, crowdedSections)
+            readonly property frameLayout workspace: FrameGeometry.layout(Qt.size(1024, 768), 15, 15, 15, 40, 16, [
+                { edge: FrameGeometry.Left, position: 0.42, length: 200, depth: 280,
+                    shoulderFraction: 1 / 10, activationLength: 216 }
             ])
 
-            readonly property bool defaults: normal.thickness === 15 && normal.radius === 16
+            readonly property bool defaults: normal.thickness(FrameGeometry.Left) === 15 && normal.radius === 16
                 && normal.activationBounds(3) === Qt.rect(0, 365, 15, 80)
             readonly property bool orientations:
                 normal.contentBounds(0, 1) === Qt.rect(660, 0, 120, 280)
@@ -64,18 +63,26 @@ int main(int argc, char **argv)
                 && hit(crowded, [0.5, 0.5, 1, 1], 520, 20) === 0
                 && hit(crowded, [0.5, 0.5, 1, 1], 270, 20) === 1
                 && crowded.contour([0.5, 0.5, 1, 1]).split("C").length === 25
-            readonly property bool smallOpening: small.thickness === 13 && small.radius === 0
-                && small.activationBounds(3).height === 0
+            readonly property bool smallOpening: small.thickness(FrameGeometry.Top) === 13
+                && small.thickness(FrameGeometry.Bottom) === 13
+                && small.thickness(FrameGeometry.Left) === 28 && small.thickness(FrameGeometry.Right) === 10
+                && small.radius === 0 && small.contentBounds(3, 1).width === 0
             readonly property bool portraitOpening:
                 portrait.contentBounds(3, 1) === Qt.rect(0, 390, 149, 120)
                 && portrait.contentBounds(0, 1) === Qt.rect(110, 0, 80, 31)
-            readonly property bool emptyOutput: invalid.thickness === 0 && invalid.radius === 0
+            readonly property bool emptyOutput: !invalid.visible && invalid.radius === 0
                 && invalid.contour([1, 1, 1, 1]) === ""
-            readonly property bool workspaceDrawer: workspace.thickness === 15
-                && workspace.activationBounds(0) === Qt.rect(228, 0, 210, 15)
-                && workspace.contentBounds(0, 1) === Qt.rect(217, 0, 232, 159)
-                && hit(workspace, [1, 1], 230, 150) === 0
-                && hit(workspace, [1, 1], 159, 150) === -1
+            readonly property bool workspaceDrawer:
+                workspace.thickness(FrameGeometry.Left) === 40
+                && workspace.activationBounds(0) === Qt.rect(0, 243, 40, 160)
+                && workspace.contentBounds(0, 1) === Qt.rect(0, 243, 248, 160)
+                && hit(workspace, [1], 247, 260) === 0
+                && hit(workspace, [0], 247, 260) === -1
+                && hit(workspace, [1], 248, 260) === -1
+            readonly property string asymmetricPath: workspace.contour([0])
+            readonly property bool asymmetricCorners: asymmetricPath.endsWith(
+                "M56 15 L 993 15 Q 1009 15 1009 31 L 1009 737 Q 1009 753 993 753"
+                + " L 56 753 Q 40 753 40 737 L 40 31 Q 40 15 56 15 Z")
 
             function hit(layout: frameLayout, progress: list<real>, x: real, y: real): int {
                 return layout.sectionAt(Qt.point(x, y), layout.inputRects(progress));
@@ -106,7 +113,8 @@ int main(int argc, char **argv)
 
     bool passed = true;
     for (const char *check : {"defaults", "orientations", "shoulderMask", "simultaneous",
-                              "smallOpening", "portraitOpening", "emptyOutput", "workspaceDrawer"}) {
+                              "smallOpening", "portraitOpening", "emptyOutput", "workspaceDrawer",
+                              "asymmetricCorners"}) {
         if (!checks->property(check).toBool()) {
             qCritical() << "Frame geometry check failed:" << check;
             passed = false;
