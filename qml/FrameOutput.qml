@@ -13,19 +13,32 @@ Scope {
     required property ShellScreen screen
     required property Standalone settings
 
-    readonly property frameLayout metrics: FrameGeometry.layout(
-        Qt.size(screen.width, screen.height), settings.thickness,
-        settings.radius, settings.drawerDepth, settings.drawerLength)
+    readonly property int collapsedThickness: view.metrics.thickness
 
-    Reservation { screen: output.screen; thickness: output.metrics.thickness; edge: Qt.TopEdge }
-    Reservation { screen: output.screen; thickness: output.metrics.thickness; edge: Qt.RightEdge }
-    Reservation { screen: output.screen; thickness: output.metrics.thickness; edge: Qt.BottomEdge }
-    Reservation { screen: output.screen; thickness: output.metrics.thickness; edge: Qt.LeftEdge }
+    component DemoSection: FrameSection {
+        id: demo
+
+        required property string label
+
+        content: Text {
+            text: demo.label
+            textFormat: Text.PlainText
+            color: output.settings.foreground
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            visible: width >= implicitWidth + 8 && height >= implicitHeight + 8
+        }
+    }
+
+    Reservation { screen: output.screen; thickness: output.collapsedThickness; edge: Qt.TopEdge }
+    Reservation { screen: output.screen; thickness: output.collapsedThickness; edge: Qt.RightEdge }
+    Reservation { screen: output.screen; thickness: output.collapsedThickness; edge: Qt.BottomEdge }
+    Reservation { screen: output.screen; thickness: output.collapsedThickness; edge: Qt.LeftEdge }
 
     WlrLayershell {
         screen: output.screen
         anchors { top: true; right: true; bottom: true; left: true }
-        visible: output.metrics.thickness > 0
+        visible: output.collapsedThickness > 0
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
         layer: WlrLayer.Top
@@ -54,12 +67,53 @@ Scope {
             id: view
 
             anchors.fill: parent
-            metrics: output.metrics
+            outputSize: Qt.size(output.screen.width, output.screen.height)
+            thickness: output.settings.thickness
+            radius: output.settings.radius
+            expandDuration: output.settings.expandDuration
+            collapseDuration: output.settings.collapseDuration
+            activationDelay: output.settings.activationDelay
+            collapseDelay: output.settings.collapseDelay
             fill: output.settings.fill
-            foreground: output.settings.foreground
             accent: output.settings.accent
             muted: output.settings.muted
             outline: output.settings.outline
+
+            sections: [
+                DemoSection {
+                    sectionId: "left"
+                    label: qsTr("Left")
+                    geometry: ({ edge: FrameGeometry.Left,
+                        length: output.settings.drawerLength, depth: output.settings.drawerDepth })
+                },
+                DemoSection {
+                    sectionId: "top-left"
+                    label: qsTr("Top left")
+                    geometry: ({ edge: FrameGeometry.Top, position: 0.35,
+                        length: Math.round(output.settings.drawerLength * 0.9),
+                        depth: Math.round(output.settings.drawerDepth * 0.65) })
+                },
+                DemoSection {
+                    sectionId: "top-right"
+                    label: qsTr("Top right")
+                    geometry: ({ edge: FrameGeometry.Top, position: 0.65,
+                        length: output.settings.drawerLength, depth: output.settings.drawerDepth })
+                },
+                DemoSection {
+                    sectionId: "right"
+                    label: qsTr("Right")
+                    geometry: ({ edge: FrameGeometry.Right,
+                        length: Math.round(output.settings.drawerLength * 0.8),
+                        depth: Math.round(output.settings.drawerDepth * 0.8) })
+                },
+                DemoSection {
+                    sectionId: "bottom"
+                    label: qsTr("Bottom")
+                    geometry: ({ edge: FrameGeometry.Bottom, position: 0.56,
+                        length: output.settings.drawerLength,
+                        depth: Math.round(output.settings.drawerDepth * 0.55) })
+                }
+            ]
         }
     }
 }

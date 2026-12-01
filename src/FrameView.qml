@@ -7,50 +7,71 @@ import Limbus.Core
 Item {
     id: frame
 
-    required property frameLayout metrics
+    required property size outputSize
+    required property int thickness
+    required property int radius
+    required property int expandDuration
+    required property int collapseDuration
+    required property int activationDelay
+    required property int collapseDelay
     required property color fill
-    required property color foreground
     required property color accent
     required property color muted
     required property color outline
 
-    readonly property list<rect> inputRects: metrics.inputRects(activeEdge, reveal)
-    readonly property bool activeHovered: activeEdge !== -1 && activeEdge === hoveredEdge
+    property list<FrameSection> sections
+    readonly property frameLayout metrics: FrameGeometry.layout(outputSize, thickness, radius,
+        sections.map(section => section.geometry))
+    readonly property list<real> progress: sections.map(section => section.progress)
+    readonly property list<rect> inputRects: metrics.inputRects(progress)
+    readonly property int hoveredIndex: pointer.hovered
+        ? metrics.sectionAt(pointer.point.position, inputRects) : -1
+    property int targetIndex: -1
 
-    property int hoveredEdge: -1
-    property int activeEdge: -1
-    property bool open: false
-    property real reveal: open ? 1 : 0
-
-    onActiveHoveredChanged: {
-        if (activeHovered && reveal > 0)
-            open = true;
+    function setTarget(index: int): void {
+        if (index === targetIndex)
+            return;
+        const previous = targetIndex;
+        targetIndex = index;
+        if (previous !== -1)
+            sections[previous].setExpanded(false, collapseDuration);
+        if (index !== -1)
+            sections[index].setExpanded(true, expandDuration);
     }
-    onRevealChanged: {
-        if (reveal === 0 && !open)
-            activeEdge = -1;
+
+    onHoveredIndexChanged: {
+        activation.stop();
+        if (hoveredIndex === -1 || hoveredIndex === targetIndex)
+            return;
+        if (sections[hoveredIndex].progress > 0 || activationDelay === 0)
+            setTarget(hoveredIndex);
+        else
+            activation.start();
     }
 
-    Behavior on reveal {
-        NumberAnimation {
-            duration: 220
-            easing.type: Easing.InOutCubic
-        }
+    HoverHandler {
+        id: pointer
+
+        target: null
     }
 
     Timer {
-        interval: 100
-        running: frame.hoveredEdge !== -1 && frame.activeEdge === -1
+        id: activation
+
+        interval: frame.activationDelay
         onTriggered: {
-            frame.activeEdge = frame.hoveredEdge;
-            frame.open = true;
+            if (frame.hoveredIndex !== -1)
+                frame.setTarget(frame.hoveredIndex);
         }
     }
 
     Timer {
-        interval: 200
-        running: frame.open && !frame.activeHovered
-        onTriggered: frame.open = false
+        interval: frame.collapseDelay
+        running: frame.targetIndex !== -1 && frame.hoveredIndex !== frame.targetIndex
+        onTriggered: {
+            if (frame.hoveredIndex !== frame.targetIndex)
+                frame.setTarget(-1);
+        }
     }
 
     Shape {
@@ -63,60 +84,46 @@ Item {
             strokeColor: frame.outline
             strokeWidth: frame.outline.a > 0 ? 1 : -1
 
-            PathSvg { path: frame.metrics.contour(frame.activeEdge, frame.reveal) }
+            PathSvg { path: frame.metrics.contour(frame.progress) }
         }
     }
 
     Repeater {
-        model: 4
+        model: frame.sections
 
         Item {
-            id: hitArea
+            id: sectionItem
 
             required property int index
+            required property FrameSection modelData
 
-            readonly property bool horizontal: index === FrameGeometry.Top || index === FrameGeometry.Bottom
-            readonly property real reveal: index === frame.activeEdge ? frame.reveal : 0
-            readonly property rect trigger: frame.metrics.drawerBounds(index, 0)
-            readonly property rect bounds: frame.metrics.drawerBounds(index, reveal)
-
-            x: bounds.x
-            y: bounds.y
-            width: bounds.width
-            height: bounds.height
-
-            HoverHandler {
-                id: hover
-
-                enabled: hitArea.width > 0 && hitArea.height > 0
-                margin: 0
-                onHoveredChanged: {
-                    if (hovered)
-                        frame.hoveredEdge = hitArea.index;
-                    else if (frame.hoveredEdge === hitArea.index)
-                        frame.hoveredEdge = -1;
-                }
-            }
+            readonly property bool horizontal: modelData.geometry.edge === FrameGeometry.Top
+                || modelData.geometry.edge === FrameGeometry.Bottom
+            readonly property rect trigger: frame.metrics.activationBounds(index)
 
             Rectangle {
-                x: hitArea.trigger.x - hitArea.x + (hitArea.trigger.width - width) / 2
-                y: hitArea.trigger.y - hitArea.y + (hitArea.trigger.height - height) / 2
-                width: Math.min(hitArea.horizontal ? 36 : 3, hitArea.trigger.width)
-                height: Math.min(hitArea.horizontal ? 3 : 36, hitArea.trigger.height)
+                x: sectionItem.trigger.x + (sectionItem.trigger.width - width) / 2
+                y: sectionItem.trigger.y + (sectionItem.trigger.height - height) / 2
+                width: Math.min(sectionItem.horizontal ? 36 : 3, sectionItem.trigger.width)
+                height: Math.min(sectionItem.horizontal ? 3 : 36, sectionItem.trigger.height)
                 radius: 1.5
-                color: hover.hovered ? frame.accent : frame.muted
-                opacity: 1 - hitArea.reveal
+                color: frame.hoveredIndex === sectionItem.index ? frame.accent : frame.muted
+                opacity: 1 - sectionItem.modelData.progress
             }
 
-            Text {
-                anchors.centerIn: parent
-                text: qsTr("Limbus")
-                textFormat: Text.PlainText
-                color: frame.foreground
-                opacity: hitArea.reveal
-                visible: opacity > 0
-                    && implicitWidth + 8 <= (hitArea.horizontal ? hitArea.trigger.width : hitArea.width)
-                    && height + 8 <= (hitArea.horizontal ? hitArea.height : hitArea.trigger.height)
+            Loader {
+                readonly property rect bounds: frame.metrics.contentBounds(
+                    sectionItem.index, sectionItem.modelData.progress)
+
+                x: bounds.x
+                y: bounds.y
+                width: bounds.width
+                height: bounds.height
+                clip: true
+                opacity: Math.max(0, (sectionItem.modelData.progress - 0.2) / 0.8)
+                visible: opacity > 0 && width > 0 && height > 0
+                enabled: visible
+                sourceComponent: sectionItem.modelData.content
             }
         }
     }

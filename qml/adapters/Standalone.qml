@@ -9,6 +9,11 @@ QtObject {
     readonly property int radius: dimension("LIMBUS_RADIUS", 16)
     readonly property int drawerDepth: dimension("LIMBUS_DRAWER_DEPTH", 280)
     readonly property int drawerLength: dimension("LIMBUS_DRAWER_LENGTH", 360)
+    readonly property bool animations: Quickshell.env("LIMBUS_ANIMATIONS") !== "0"
+    readonly property int expandDuration: animations ? dimension("LIMBUS_EXPAND_MS", 220) : 0
+    readonly property int collapseDuration: animations ? dimension("LIMBUS_COLLAPSE_MS", 180) : 0
+    readonly property int activationDelay: dimension("LIMBUS_HOVER_MS", 100)
+    readonly property int collapseDelay: dimension("LIMBUS_LEAVE_MS", 200)
 
     readonly property color background: omarchy.background || fallbackColor("BACKGROUND", "#181b21")
     readonly property color foreground: omarchy.foreground || fallbackColor("FOREGROUND", "#e8edf4")

@@ -1,6 +1,6 @@
 # Limbus
 
-Limbus is a theme-independent desktop shell for Hyprland. The Stage 02 prototype draws a thin continuous frame with a hover demonstration on each edge, fixed workspace reservation, and Solid and Liquid Glass materials. See the [architecture and baseline](ARCHITECTURE.md) and the [roadmap](ROADMAP.md).
+Limbus is a theme-independent desktop shell for Hyprland. The Stage 03 prototype draws a thin continuous frame with five expandable hover sections, fixed workspace reservation, and Solid and Liquid Glass materials. See the [architecture and baseline](ARCHITECTURE.md) and the [roadmap](ROADMAP.md).
 
 ## Build and check
 
@@ -32,12 +32,15 @@ Prefix the launch command with any startup settings from the table.
 | --- | --- |
 | `LIMBUS_MATERIAL` | `solid` (default) or `glass` |
 | `LIMBUS_THICKNESS`, `LIMBUS_RADIUS` | 15 and 16 logical px |
-| `LIMBUS_DRAWER_DEPTH`, `LIMBUS_DRAWER_LENGTH` | 280 logical px measured from the screen edge and 360 px along it. Each section is centered and clamped to the available space. |
+| `LIMBUS_DRAWER_DEPTH`, `LIMBUS_DRAWER_LENGTH` | Demo size references of 280 logical px inward and 360 px along the edge. Individual sections are sized relative to these values and constrained to the available space. |
+| `LIMBUS_EXPAND_MS`, `LIMBUS_COLLAPSE_MS` | 220 and 180 ms for full travel |
+| `LIMBUS_HOVER_MS`, `LIMBUS_LEAVE_MS` | 100 ms before expansion and 200 ms before collapse |
+| `LIMBUS_ANIMATIONS` | Set to `0` for immediate geometry changes after the hover delays |
 | `LIMBUS_GLASS_OPACITY` | 0.72, range 0.1–1 |
 | `LIMBUS_THEME` | Standalone by default. Set to `omarchy` to read the active Omarchy palette once at startup. |
 | `LIMBUS_BACKGROUND`, `LIMBUS_FOREGROUND`, `LIMBUS_ACCENT`, `LIMBUS_MUTED`, `LIMBUS_BORDER` | Standalone palette overrides in `#RRGGBB` form, also used for missing Omarchy colors. |
 
-For example, prefix the command with `LIMBUS_THEME=omarchy LIMBUS_MATERIAL=glass`. Restart Limbus to apply changes. Open and close delays are 100 and 200 ms, with a 220 ms reversible transition.
+For example, prefix the command with `LIMBUS_THEME=omarchy LIMBUS_MATERIAL=glass`. Restart Limbus to apply changes.
 
 ### Optional Hyprland blur
 
@@ -56,8 +59,11 @@ Remove the rule and reload to undo it. The alpha threshold leaves the transparen
 ### Manual acceptance
 
 1. With two tiled windows open, capture `hyprctl -j monitors` and `hyprctl -j clients`. Launch Limbus and verify that the 15-logical-pixel frame is flush with all four edges and continuous at the corners. On an otherwise unreserved output, `reserved` reads `[15,15,15,15]`. With an existing bar, compare against the pre-launch baseline.
-2. Hover the marker at the center of each edge. Move into the expanded section, then across one of its curved shoulders. Leave and re-enter while it is closing to check reversal. Compare the monitor reservation and the tiled window positions and sizes before and during expansion.
-3. Click a window in the transparent center and check that opening a section leaves keyboard focus with the application. Enter true fullscreen and check stacking. Stop Limbus and verify that the pre-launch reservation returns.
-4. Repeat with `LIMBUS_MATERIAL=glass`. With the optional rule, open the section over a patterned window and check that the exposed center stays clear. On multiple outputs, verify that each frame and its markers follow the local geometry when the mode, scale or rotation changes.
+2. Hover all five markers, including both on the top edge. Move inside a section and onto a curved shoulder. Leave, then return while it is closing. The same section should resume opening without a jump.
+3. Move between the two top markers and then to a different edge. The old section should retreat as the new one opens. Sweep across the markers without pausing, then stop on one and check that only the final section stays open.
+4. Compare reservation and tiled window geometry before, during and after a transition. Click a window in the transparent center and in the area an expanded section has just vacated. Check that the application keeps keyboard focus during hover. Enter true fullscreen to check stacking. Stop Limbus and verify that the pre-launch reservation returns.
+5. Repeat with `LIMBUS_MATERIAL=glass`. With the optional rule, open a section over a patterned window and check that the exposed center stays clear.
 
-The four center bands activate their sections on hover. The open section adds up to 16 rectangular bands to the input mask, covering both curved shoulders. Pointer input can extend slightly beyond the visible curve at the band boundaries. The decorative stretches of the frame pass input through. The compositor owns blur and fullscreen stacking.
+Each marker indicates a permanent activation band. Each expanding or collapsing section contributes up to 16 rectangles to the input mask, including its curved shoulders. Pointer input can extend slightly beyond the visible curve at the band boundaries. Decorative stretches of the frame pass input through. The compositor owns blur and fullscreen stacking.
+
+On Hyprland 0.57.2 with `input.follow_mouse = 0`, crossing from Limbus into an unfocused window can leave pointer focus on the layer. The section may stay open until the compositor sends another pointer event. Mode 2 delivers pointer transitions while keeping keyboard focus separate. See the [Hyprland focus options](https://wiki.hypr.land/0.57.0/configuring/core/config-options/#follow-mouse).

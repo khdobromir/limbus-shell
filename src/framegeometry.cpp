@@ -5,12 +5,15 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numeric>
+#include <utility>
 
 namespace {
 using enum FrameGeometry::Edge;
 
 constexpr int edgeCount = 4;
 constexpr int shoulderBands = 16;
+constexpr int rectsPerSection = 1 + shoulderBands;
 
 // Three equal-length cubics joined with continuous curvature and zero curvature at both ends.
 constexpr std::array<qreal, 10> shoulderProfile{0, 0, 0, 1.0 / 6, 1.0 / 3, 2.0 / 3, 5.0 / 6, 1, 1, 1};
@@ -31,16 +34,16 @@ QPointF edgePoint(QSize size, int edge, qreal along, qreal inward)
     Q_UNREACHABLE();
 }
 
-QRectF edgeRect(QSize size, int edge, int start, int length, int depth)
+QRectF edgeRect(QSize size, int edge, int start, int length, qreal depth)
 {
     const auto first = edgePoint(size, edge, start, 0);
     const auto last = edgePoint(size, edge, start + length, depth);
     return QRectF(first, last).normalized();
 }
 
-qreal extension(const FrameLayout &frame, int edge, qreal reveal)
+qreal extension(const FrameLayout::Drawer &drawer, int thickness, qreal reveal)
 {
-    return reveal > 0 ? (frame.drawers[edge].depth - frame.thickness) * std::min(reveal, 1.0) : 0;
+    return reveal > 0 ? (drawer.depth - thickness) * std::min(reveal, 1.0) : 0;
 }
 
 qreal shoulderDepth(qreal fraction)
@@ -55,14 +58,15 @@ qreal shoulderDepth(qreal fraction)
 }
 
 FrameLayout FrameGeometry::layout(QSizeF output, int thickness, int radius,
-                                  int depth, int length) const
+                                  const QList<FrameSectionSpec> &sections) const
 {
+    FrameLayout frame;
+    frame.drawers.resize(sections.size());
     constexpr auto maxDimension = std::numeric_limits<int>::max();
     if (!(output.width() >= 1 && output.height() >= 1
           && output.width() <= maxDimension && output.height() <= maxDimension))
-        return {};
+        return frame;
 
-    FrameLayout frame;
     frame.size = QSize(static_cast<int>(output.width()), static_cast<int>(output.height()));
     const int smallest = std::min(frame.size.width(), frame.size.height());
     frame.thickness = std::clamp(thickness, 0, (smallest - 1) / 2);
@@ -70,55 +74,103 @@ FrameLayout FrameGeometry::layout(QSizeF output, int thickness, int radius,
     for (int edge = 0; edge < edgeCount; ++edge) {
         const int along = edgeLength(frame.size, edge);
         const int across = edgeLength(frame.size, (edge + 1) % edgeCount);
-        const int reach = std::clamp(depth, frame.thickness,
-                                     across - frame.thickness - std::max(1, frame.radius));
-        const int span = std::clamp(length, 0, along - 2 * (frame.thickness + frame.radius));
-        if (frame.thickness > 0 && reach > frame.thickness && span >= 4)
-            frame.drawers[edge] = {(along - span) / 2, span, reach, span / 3};
+        const int corner = frame.thickness + frame.radius;
+        QList<std::pair<int, qsizetype>> centers;
+        for (qsizetype index = 0; index < sections.size(); ++index) {
+            const auto &section = sections[index];
+            if (section.edge != edge || section.length < 4 || section.depth <= frame.thickness
+                || !std::isfinite(section.position))
+                continue;
+            const int position = qRound(std::clamp(section.position, 0.0, 1.0) * along);
+            const int clockwise = edge == Bottom || edge == Left ? along - position : position;
+            centers.append({std::clamp(clockwise, corner, along - corner), index});
+        }
+        std::ranges::sort(centers);
+
+        int first = corner;
+        for (qsizetype i = 0; i < centers.size(); ++i) {
+            const auto [center, index] = centers[i];
+            const int last = i + 1 < centers.size() ? std::midpoint(center, centers[i + 1].first)
+                                                    : along - corner;
+            const auto &section = sections[index];
+            const int span = std::min(section.length, last - first);
+            const int start = std::clamp(center - span / 2, first, last - span);
+            first = last;
+            // Midpoints separate neighbors. Diagonals and the output midpoint separate edges.
+            const int reach = std::min({section.depth, start, along - start - span, (across - 1) / 2});
+            if (frame.thickness == 0 || reach <= frame.thickness || span < 4)
+                continue;
+
+            const int shoulder = span / 3;
+            const int plateau = span - 2 * shoulder;
+            const int activation = section.activationLength > 0 ? std::min(section.activationLength, plateau)
+                                                                : plateau;
+            frame.drawers[index] = {edge, start, span, reach, shoulder, activation};
+            frame.edgeSections[edge].append(index);
+        }
     }
     return frame;
 }
 
-QRectF FrameLayout::drawerBounds(int edge, qreal reveal) const
+QRectF FrameLayout::activationBounds(int index) const
 {
-    if (edge < 0 || edge >= edgeCount || drawers[edge].length == 0)
+    const auto drawer = drawers.value(index);
+    if (drawer.length == 0)
         return {};
 
-    const auto &drawer = drawers[edge];
-    const qreal extra = extension(*this, edge, reveal);
-    const int inset = extra > 0 ? 0 : drawer.shoulder;
-    return edgeRect(size, edge, drawer.start + inset, drawer.length - 2 * inset,
-                    thickness + static_cast<int>(std::ceil(extra)));
+    return edgeRect(size, drawer.edge, drawer.start + (drawer.length - drawer.activationLength) / 2,
+                    drawer.activationLength, thickness);
 }
 
-QList<QRectF> FrameLayout::inputRects(int activeEdge, qreal reveal) const
+QRectF FrameLayout::contentBounds(int index, qreal reveal) const
 {
-    QList<QRectF> rects(edgeCount + shoulderBands);
-    for (int edge = 0; edge < edgeCount; ++edge)
-        rects[edge] = drawerBounds(edge, 0);
+    const auto drawer = drawers.value(index);
+    if (drawer.length == 0)
+        return {};
 
-    if (activeEdge < 0 || activeEdge >= edgeCount || drawers[activeEdge].length == 0)
-        return rects;
+    return edgeRect(size, drawer.edge, drawer.start + drawer.shoulder, drawer.length - 2 * drawer.shoulder,
+                    thickness + extension(drawer, thickness, reveal));
+}
 
-    const qreal extra = extension(*this, activeEdge, reveal);
-    if (extra <= 0)
-        return rects;
+QList<QRectF> FrameLayout::inputRects(const QList<qreal> &progress) const
+{
+    QList<QRectF> rects(drawers.size() * rectsPerSection);
+    for (qsizetype index = 0; index < drawers.size(); ++index) {
+        const auto &drawer = drawers[index];
+        if (drawer.length == 0)
+            continue;
 
-    const auto &drawer = drawers[activeEdge];
-    const int bands = std::min(shoulderBands, drawer.shoulder);
-    for (int band = 0; band < bands; ++band) {
-        const int inset = qint64(drawer.shoulder) * band / bands;
-        const int next = qint64(drawer.shoulder) * (band + 1) / bands;
-        // Use the deeper end of each band so visible shoulders never lose hover.
-        // shortcut: the mask extends by up to one band, refine if the step is noticeable.
-        const int depth = thickness + static_cast<int>(std::ceil(extra * shoulderDepth(qreal(next) / drawer.shoulder)));
-        rects[edgeCount + band] = edgeRect(size, activeEdge, drawer.start + inset,
-                                           drawer.length - 2 * inset, depth);
+        const auto offset = index * rectsPerSection;
+        rects[offset] = activationBounds(static_cast<int>(index));
+        const qreal extra = extension(drawer, thickness, progress.value(index));
+        if (extra <= 0)
+            continue;
+
+        const int bands = std::min(shoulderBands, drawer.shoulder);
+        for (int band = 0; band < bands; ++band) {
+            const int inset = qint64(drawer.shoulder) * band / bands;
+            const int next = qint64(drawer.shoulder) * (band + 1) / bands;
+            // shortcut: sample the deeper end to keep shoulders interactive, refine if the step is noticeable.
+            const int depth = thickness + static_cast<int>(std::ceil(extra * shoulderDepth(qreal(next) / drawer.shoulder)));
+            rects[offset + 1 + band] = edgeRect(size, drawer.edge, drawer.start + inset,
+                                                drawer.length - 2 * inset, depth);
+        }
     }
     return rects;
 }
 
-QString FrameLayout::contour(int activeEdge, qreal reveal) const
+int FrameLayout::sectionAt(QPointF point, const QList<QRectF> &rects) const
+{
+    for (qsizetype i = 0; i < rects.size(); ++i) {
+        const auto &rect = rects[i];
+        if (point.x() >= rect.left() && point.x() < rect.right()
+            && point.y() >= rect.top() && point.y() < rect.bottom())
+            return static_cast<int>(i / rectsPerSection);
+    }
+    return -1;
+}
+
+QString FrameLayout::contour(const QList<qreal> &progress) const
 {
     if (thickness == 0)
         return {};
@@ -135,9 +187,12 @@ QString FrameLayout::contour(int activeEdge, qreal reveal) const
             stream << ' ' << mapped.x() << ' ' << mapped.y();
         };
 
-        const auto &drawer = drawers[edge];
-        const qreal extra = edge == activeEdge && drawer.length > 0 ? extension(*this, edge, reveal) : 0;
-        if (extra > 0) {
+        for (const qsizetype index : edgeSections[edge]) {
+            const auto &drawer = drawers[index];
+            const qreal extra = extension(drawer, thickness, progress.value(index));
+            if (extra <= 0)
+                continue;
+
             stream << " L";
             point(drawer.start, thickness);
             for (int side = 0; side < 2; ++side) {

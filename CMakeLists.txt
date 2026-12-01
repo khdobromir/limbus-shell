@@ -10,13 +10,14 @@ qt_standard_project_setup(REQUIRES 6.8)
 
 set(qml_import_root "${CMAKE_CURRENT_BINARY_DIR}/qml")
 set_source_files_properties(src/FrameView.qml PROPERTIES QT_RESOURCE_ALIAS FrameView.qml)
+set_source_files_properties(src/FrameSection.qml PROPERTIES QT_RESOURCE_ALIAS FrameSection.qml)
 qt_add_library(limbuscore MODULE)
 qt_add_qml_module(limbuscore
     URI Limbus.Core
     PLUGIN_TARGET limbuscore
     OUTPUT_DIRECTORY "${qml_import_root}/Limbus/Core"
     SOURCES src/framegeometry.hpp src/framegeometry.cpp
-    QML_FILES src/FrameView.qml
+    QML_FILES src/FrameView.qml src/FrameSection.qml
 )
 target_include_directories(limbuscore PRIVATE src)
 target_link_libraries(limbuscore PRIVATE Qt6::Quick)
@@ -31,6 +32,7 @@ if(BUILD_TESTING)
 
     add_test(NAME qml-lint COMMAND Qt6::qmllint -I "${qml_import_root}" --max-warnings 0
         "${CMAKE_CURRENT_SOURCE_DIR}/src/FrameView.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/FrameSection.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/shell.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/FrameOutput.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/Reservation.qml"

@@ -17,4 +17,4 @@ Implement one requested stage at a time. These are scope boundaries, not a reque
 | 11 — Platform Integration | Omarchy and Standalone installation/integration; reversible replacement and verified compatibility. |
 | 12 — Optimization & Release | Targeted profiling, stability, portability checks and release documentation. |
 
-Stages 01 and 02 are complete. Stage 02 passed local checks and isolated Wayland acceptance. The Hyprland fullscreen and blur checks for Stage 02 are listed in [manual acceptance](README.md#manual-acceptance). See the [architecture note](ARCHITECTURE.md) for the baseline and focused comparison.
+Stages 01–03 are complete. Stage 03 passed local checks and isolated Hyprland acceptance for reversible morphing, section switching, hit regions, fixed reservation, and both materials. See [manual acceptance](README.md#manual-acceptance) to reproduce the checks and the [architecture note](ARCHITECTURE.md#stage-03-focused-comparison) for the comparison with Stage 02.
