@@ -102,6 +102,7 @@ Item {
             readonly property rect trigger: frame.metrics.activationBounds(index)
 
             Rectangle {
+                visible: !sectionItem.modelData.collapsedContent
                 x: sectionItem.trigger.x + (sectionItem.trigger.width - width) / 2
                 y: sectionItem.trigger.y + (sectionItem.trigger.height - height) / 2
                 width: Math.min(sectionItem.horizontal ? 36 : 3, sectionItem.trigger.width)
@@ -123,7 +124,16 @@ Item {
                 opacity: Math.max(0, (sectionItem.modelData.progress - 0.2) / 0.8)
                 visible: opacity > 0 && width > 0 && height > 0
                 enabled: visible
+                active: !sectionItem.modelData.loadOnExpand || sectionItem.modelData.progress > 0
                 sourceComponent: sectionItem.modelData.content
+            }
+
+            Loader {
+                x: sectionItem.trigger.x
+                y: sectionItem.trigger.y
+                width: sectionItem.trigger.width
+                height: sectionItem.trigger.height
+                sourceComponent: sectionItem.modelData.collapsedContent
             }
         }
     }

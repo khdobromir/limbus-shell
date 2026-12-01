@@ -2,10 +2,12 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import "adapters"
 
 ShellRoot {
     Standalone { id: launchSettings }
+    HyprlandState { id: desktopState }
 
     OmarchyPalette {
         id: omarchy
@@ -18,6 +20,8 @@ ShellRoot {
     }
 
     Variants {
+        id: screenOutputs
+
         model: Quickshell.screens
 
         FrameOutput {
@@ -26,6 +30,22 @@ ShellRoot {
             screen: modelData
             settings: launchSettings
             visualStyle: style
+            desktop: desktopState
+            mapSurfaces: Quickshell.env("LIMBUS_PREFLIGHT") !== "1"
+        }
+    }
+
+    IpcHandler {
+        target: "limbus"
+
+        function outputs(): string {
+            const result = {};
+            for (const instance of screenOutputs.instances) {
+                const output = instance as FrameOutput;
+                if (output.monitor && output.collapsedThickness > 0)
+                    result[output.screen.name] = output.collapsedThickness;
+            }
+            return JSON.stringify(result);
         }
     }
 }

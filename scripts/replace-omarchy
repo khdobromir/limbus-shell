@@ -1,0 +1,302 @@
+#!/usr/bin/env python3
+"""Temporarily replace the Omarchy shell in the selected Hyprland session."""
+
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import signal
+import subprocess
+import sys
+import time
+
+# This launcher's crash loop exits on a successful Quickshell IPC shutdown.
+LAUNCHER_SHA256 = "bfdb6eef84bd404a3c9586ed8a45199dff02f2b7c7ce4be5102bb55284f53f56"
+ROOT = Path(__file__).resolve().parents[1]
+CONFIG = ROOT / "qml/shell.qml"
+OMARCHY = Path(os.environ.get("OMARCHY_PATH", "/usr/share/omarchy")).resolve()
+LAUNCHER = OMARCHY / "bin/omarchy-launch-shell"
+OMARCHY_CONFIG = OMARCHY / "shell/shell.qml"
+
+
+def run(*command, timeout=4, env=None, stderr=None):
+    return subprocess.check_output(command, text=True, timeout=timeout, env=env, stderr=stderr).strip()
+
+
+def monitors():
+    return {entry["name"]: entry["reserved"] for entry in json.loads(run("hyprctl", "-j", "monitors"))}
+
+
+def layers():
+    return {name: data["levels"] for name, data in json.loads(run("hyprctl", "-j", "layers")).items()}
+
+
+def check_display(session, display):
+    instances = json.loads(run("hyprctl", "-j", "instances"))
+    socket = next((entry["wl_socket"] for entry in instances if entry["instance"] == session), "")
+    runtime = Path(os.environ["XDG_RUNTIME_DIR"])
+    if not display or not socket or (runtime / display).resolve() != (runtime / socket).resolve():
+        raise RuntimeError("The Wayland display does not belong to the selected Hyprland session.")
+
+
+def instances():
+    result = run("quickshell", "list", "-a", "-j")
+    return [] if result == "No running instances." else json.loads(result)
+
+
+def find_omarchy(entries, expected=OMARCHY_CONFIG):
+    candidates = []
+    for entry in entries:
+        config = Path(entry["config_path"])
+        if config.parent.name == "shell" and (config.parent.parent / "bin/omarchy-launch-shell").is_file():
+            candidates.append(entry)
+    if any(entry["config_path"] != str(expected) for entry in candidates) or len(candidates) > 1:
+        raise RuntimeError("The session has an ambiguous Omarchy shell instance.")
+    return candidates[0] if candidates else None
+
+
+def launchers(session):
+    for proc in Path("/proc").glob("[0-9]*"):
+        try:
+            if proc.stat().st_uid != os.getuid():
+                continue
+            args = (proc / "cmdline").read_bytes().split(b"\0")
+            if len(args) > 2 and args[1].endswith(b"/omarchy-launch-shell"):
+                env = (proc / "environ").read_bytes().split(b"\0")
+                if os.fsencode("HYPRLAND_INSTANCE_SIGNATURE=" + session) in env:
+                    yield int(proc.name)
+        except (FileNotFoundError, ProcessLookupError, PermissionError):
+            continue
+
+
+def wait_for(predicate, seconds, failure):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if result := predicate():
+            return result
+        time.sleep(0.1)
+    raise RuntimeError(failure)
+
+
+def mapped(pid, outputs, baseline):
+    mapped_layers = layers()
+    current = monitors()
+    if current.keys() != outputs.keys():
+        return False
+    for name, thickness in outputs.items():
+        levels = mapped_layers.get(name, {})
+        owned = {level: [item["namespace"] for item in levels.get(level, []) if item["pid"] == pid]
+                 for level in ("1", "2")}
+        if (owned["1"] != ["limbus-reservation"] * 4 or len(owned["2"]) != 1
+                or owned["2"][0] not in ("limbus-solid", "limbus-glass")
+                or current[name] != [value + thickness for value in baseline[name]]):
+            return False
+    return True
+
+
+def restore(state, journal, session):
+    if (entry := state.get("limbus")) and entry in instances():
+        run("quickshell", "kill", "-i", entry["id"], timeout=8)
+
+    omarchy = Path(state["omarchy"])
+
+    def original():
+        return find_omarchy(instances(), omarchy / "shell/shell.qml")
+
+    if state["restore"] and not original():
+        # Allow a still-exiting or restarting original launcher to settle.
+        wait_for(lambda: original() or not list(launchers(session)), 8, "The original Omarchy launcher has not settled.")
+        if not original():
+            command = json.dumps(shlex.join(
+                ("env", f"OMARCHY_PATH={omarchy}", str(omarchy / "bin/omarchy-launch-shell"))))
+            if run("hyprctl", "dispatch", f"hl.dsp.exec_cmd({command})") != "ok":
+                raise RuntimeError("Hyprland refused to restore Omarchy.")
+        wait_for(original, 20, "Omarchy did not re-register.")
+        wait_for(lambda: omarchy_ready(omarchy), 20, "Omarchy registered but its shell IPC did not become ready.")
+        print("Omarchy Shell returned to the Quickshell registry.", flush=True)
+    journal.unlink()
+
+
+def omarchy_ready(omarchy):
+    try:
+        return omarchy_call(omarchy, "shell", "ping", timeout=2, stderr=subprocess.DEVNULL) == "ok"
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        return False
+
+
+def omarchy_call(omarchy, *arguments, **options):
+    return run(str(omarchy / "bin/omarchy-shell"), *arguments,
+               env=dict(os.environ, OMARCHY_PATH=str(omarchy)), **options)
+
+
+def replace(args, session, journal):
+    child = None
+    state = None
+    interrupted = 0
+
+    def stop(signum, _frame):
+        nonlocal interrupted
+        interrupted = signum
+        if child and child.poll() is None:
+            child.terminate()
+
+    def save():
+        temporary = journal.with_suffix(".tmp")
+        temporary.write_text(json.dumps(state), encoding="utf-8")
+        temporary.replace(journal)
+
+    def alive():
+        if interrupted:
+            raise InterruptedError(f"Interrupted by signal {interrupted}.")
+        if child.poll() is not None:
+            raise RuntimeError(f"Limbus exited during startup with status {child.returncode}.")
+
+    def registered():
+        alive()
+        return next((entry for entry in instances() if entry["pid"] == child.pid
+                     and entry["config_path"] == str(CONFIG)), None)
+
+    def preflight_ready():
+        if not registered():
+            return None
+        try:
+            outputs = json.loads(run("quickshell", "ipc", "--pid", str(child.pid), "call", "limbus", "outputs"))
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            return None
+        return outputs if outputs and outputs.keys() == monitors().keys() else None
+
+    for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(signum, stop)
+
+    try:
+        display = os.environ.get("WAYLAND_DISPLAY")
+        check_display(session, display)
+        if not monitors():
+            raise RuntimeError("The session has no active outputs.")
+        if hashlib.sha256(LAUNCHER.read_bytes()).hexdigest() != LAUNCHER_SHA256 or not OMARCHY_CONFIG.is_file():
+            raise RuntimeError("This Omarchy launcher is unverified. Use the independent development launch.")
+        imports = ROOT / "build" / args.build / "qml"
+        if not (imports / "Limbus/Core/liblimbuscore.so").is_file():
+            raise RuntimeError(f"Build the {args.build} preset first.")
+        env = dict(os.environ, QML_IMPORT_PATH=str(imports), QT_QPA_PLATFORM="wayland",
+                   QS_DISABLE_CRASH_HANDLER="1", QS_DISABLE_FILE_WATCHER="1")
+        command = ("quickshell", "-n", "-p", str(CONFIG))
+        entries = instances()
+        if (any(entry["config_path"] == str(CONFIG) for entry in entries)
+                or any(item["namespace"] in ("limbus-solid", "limbus-glass", "limbus-reservation")
+                       for levels in layers().values() for level in levels.values() for item in level)):
+            raise RuntimeError("Stop the existing Limbus development instance first.")
+        child = subprocess.Popen(command, env=dict(env, LIMBUS_PREFLIGHT="1"), start_new_session=True)
+        outputs = wait_for(preflight_ready, 8, "Hidden Limbus preflight did not become ready.")
+        run("quickshell", "kill", "--pid", str(child.pid), timeout=8)
+        if child.wait(timeout=8) != 0:
+            raise RuntimeError("Hidden Limbus preflight did not exit cleanly.")
+        child = None
+
+        entries = instances()
+        original = find_omarchy(entries)
+        supervisors = list(launchers(session))
+        if original:
+            parent = int(Path(f"/proc/{original['pid']}/stat").read_text().rsplit(")", 1)[1].split()[1])
+            if supervisors != [parent]:
+                raise RuntimeError("Could not verify the active Omarchy supervisor.")
+        elif supervisors:
+            raise RuntimeError("Omarchy is between launches. Retry when it settles.")
+        if any(entry["config_path"] in {str(OMARCHY / "shell" / cover) for cover in
+                                      ("startup-cover.qml", "restart-cover.qml")} for entry in entries):
+            raise RuntimeError("Wait for the Omarchy startup or restart cover to close.")
+        lock = subprocess.run((str(OMARCHY / "bin/omarchy-hyprland-session-locked"),), timeout=4)
+        if lock.returncode != 1:
+            raise RuntimeError("The compositor is locked or its lock state is uncertain.")
+        if original:
+            status = json.loads(omarchy_call(OMARCHY, "lock", "status"))
+            if any(status.get(key) is not False for key in ("locked", "requested", "pending", "sessionLocked", "secure")):
+                raise RuntimeError("Omarchy lock is active or starting.")
+        if interrupted:
+            raise InterruptedError(f"Interrupted by signal {interrupted}.")
+
+        state = {"display": display, "omarchy": str(OMARCHY), "restore": original is not None}
+        save()
+        if original:
+            run("quickshell", "kill", "-i", original["id"], timeout=8)
+            wait_for(lambda: not list(launchers(session)), 8, "Omarchy is still supervised.")
+        if find_omarchy(instances()):
+            raise RuntimeError("Omarchy reappeared during replacement.")
+        baseline = monitors()
+        if baseline.keys() != outputs.keys():
+            raise RuntimeError("Outputs changed during replacement.")
+        if interrupted:
+            raise InterruptedError(f"Interrupted by signal {interrupted}.")
+
+        env.pop("LIMBUS_PREFLIGHT", None)
+        child = subprocess.Popen(command, env=env, start_new_session=True)
+        state["limbus"] = wait_for(registered, 8, "Limbus did not register.")
+        save()
+
+        def ready():
+            alive()
+            return mapped(child.pid, outputs, baseline)
+
+        wait_for(ready, 8, "Limbus did not establish its visual layers and reservations.")
+        time.sleep(0.3)
+        if not ready() or find_omarchy(instances()):
+            raise RuntimeError("The replacement did not settle.")
+        print("Limbus is active. Ctrl+C restores the previous shell state.", flush=True)
+        status = child.wait()
+        if not interrupted and status:
+            raise RuntimeError(f"Limbus exited with status {status}.")
+    finally:
+        for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            signal.signal(signum, signal.SIG_IGN)
+        try:
+            if child and child.poll() is None:
+                child.terminate()
+                child.wait(timeout=8)
+        finally:
+            if state is not None and journal.exists():
+                restore(state, journal, session)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--build", choices=("release", "debug"), default="release")
+    parser.add_argument("--recover", action="store_true", help="restore the session recorded by a stopped supervisor")
+    args = parser.parse_args()
+    session = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+", session):
+        parser.error("Select a Hyprland session via HYPRLAND_INSTANCE_SIGNATURE.")
+    if os.environ.get("WAYLAND_SOCKET"):
+        parser.error("Run from an independent terminal without a preconnected Wayland socket.")
+    run_dir = Path(os.environ["XDG_RUNTIME_DIR"])
+    lock_path = run_dir / f"limbus-replace-{session}.lock"
+    journal = lock_path.with_suffix(".json")
+    with lock_path.open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise RuntimeError("A replacement supervisor already owns this session.") from error
+        if args.recover:
+            if not journal.exists():
+                raise RuntimeError("There is no recorded replacement for this session.")
+            state = json.loads(journal.read_text(encoding="utf-8"))
+            check_display(session, state["display"])
+            os.environ["WAYLAND_DISPLAY"] = state["display"]
+            os.environ["QT_QPA_PLATFORM"] = "wayland"
+            restore(state, journal, session)
+        elif journal.exists():
+            raise RuntimeError("A prior replacement needs recovery. Rerun with --recover.")
+        else:
+            os.environ["QT_QPA_PLATFORM"] = "wayland"
+            replace(args, session, journal)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
+        print(f"Limbus replacement: {error}", file=sys.stderr)
+        sys.exit(1)

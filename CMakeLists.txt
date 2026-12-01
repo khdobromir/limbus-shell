@@ -24,11 +24,15 @@ target_link_libraries(limbuscore PRIVATE Qt6::Quick)
 
 include(CTest)
 if(BUILD_TESTING)
+    find_program(QUICKSHELL_EXECUTABLE NAMES quickshell qs REQUIRED)
     qt_add_executable(geometry_test tests/geometry_test.cpp)
     set_target_properties(geometry_test PROPERTIES QT_QML_MODULE_NO_IMPORT_SCAN TRUE)
     target_link_libraries(geometry_test PRIVATE Qt6::Qml)
     add_dependencies(geometry_test limbuscore)
     add_test(NAME geometry-and-native-import COMMAND geometry_test "${qml_import_root}")
+    add_test(NAME omarchy-theme-reload COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/tests/theme_reload.sh"
+        "${QUICKSHELL_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}")
+    set_tests_properties(omarchy-theme-reload PROPERTIES TIMEOUT 20)
 
     add_test(NAME qml-lint COMMAND Qt6::qmllint -I "${qml_import_root}" --max-warnings 0
         "${CMAKE_CURRENT_SOURCE_DIR}/src/FrameView.qml"
@@ -37,6 +41,9 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/FrameOutput.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/Reservation.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/VisualStyle.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/WorkspaceDrawer.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/WorkspaceStrip.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/adapters/HyprlandState.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/adapters/Standalone.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/adapters/OmarchyPalette.qml"
     )

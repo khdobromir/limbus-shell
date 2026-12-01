@@ -7,6 +7,8 @@ QtObject {
     required property string sectionId
     required property frameSection geometry
     property Component content
+    property Component collapsedContent
+    property bool loadOnExpand: false
     property real progress: 0
 
     objectName: sectionId

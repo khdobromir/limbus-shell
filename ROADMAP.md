@@ -8,13 +8,13 @@ Implement one requested stage at a time. These are scope boundaries, not a reque
 | 02 — Edge Geometry | 15 px continuous frame, clamped logical geometry, a section on each edge, and a shared contour and input mask. Verified with two virtual outputs at mixed scale. |
 | 03 — Morphing Engine | Reusable hover drawers, reversible transitions, stable input regions and interactions. |
 | 04 — Material & Theme System | Shared Solid/Glass components, compositor blur where supported, live system theme inheritance and fallback. |
-| 05 — Workspaces & Windows | Workspace and window navigation and management. |
+| 05 — Workspaces & Windows | Per-output workspace navigation, integrated window actions, and temporary Omarchy Shell replacement with recovery. |
 | 06 — System Dashboard | Clock/calendar and useful system controls; minimal monitoring. |
 | 07 — Media Center | MPRIS and media controls; optional integration with the existing Spotify client. |
 | 08 — Launcher & Search | Application, command and window navigation; additional search/clipboard features when required. |
 | 09 — Notification Center | Notifications, history and relevant OSD; avoid competing notification daemons. |
 | 10 — Configuration | User settings and customization; graphical settings if still needed. |
-| 11 — Platform Integration | Omarchy and Standalone installation/integration; reversible replacement and verified compatibility. |
+| 11 — Platform Integration | Omarchy and Standalone installation, persistent session integration and verified compatibility. |
 | 12 — Optimization & Release | Targeted profiling, stability, portability checks and release documentation. |
 
-Stages 01–04 are complete. Stage 04 passed local checks and isolated Hyprland acceptance for both materials, live palette changes and fixed reservation. See [manual acceptance](README.md#manual-acceptance) and the [Stage 04 comparison](ARCHITECTURE.md#stage-04-material-and-theme-comparison).
+Stages 01–04 are complete. Stage 05 adds the workspace UI and a temporary replacement supervisor. Live Omarchy replacement remains an explicit [manual acceptance](README.md#manual-acceptance) step.

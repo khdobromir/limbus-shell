@@ -37,6 +37,11 @@ int main(int argc, char **argv)
                 { edge: FrameGeometry.Bottom, position: 0.35, length: 600, depth: 900 }
             ]
             readonly property frameLayout crowded: FrameGeometry.layout(Qt.size(800, 600), 15, 16, crowdedSections)
+            readonly property frameLayout workspace: FrameGeometry.layout(Qt.size(1024, 768), 15, 16, [
+                { edge: FrameGeometry.Top, position: 0.34, length: 348, depth: 280,
+                    shoulderFraction: 1 / 6, activationLength: 210 },
+                { edge: FrameGeometry.Top, position: 0.65, length: 360, depth: 280 }
+            ])
 
             readonly property bool defaults: normal.thickness === 15 && normal.radius === 16
                 && normal.activationBounds(3) === Qt.rect(0, 365, 15, 80)
@@ -66,6 +71,11 @@ int main(int argc, char **argv)
                 && portrait.contentBounds(0, 1) === Qt.rect(110, 0, 80, 31)
             readonly property bool emptyOutput: invalid.thickness === 0 && invalid.radius === 0
                 && invalid.contour([1, 1, 1, 1]) === ""
+            readonly property bool workspaceDrawer: workspace.thickness === 15
+                && workspace.activationBounds(0) === Qt.rect(228, 0, 210, 15)
+                && workspace.contentBounds(0, 1) === Qt.rect(217, 0, 232, 159)
+                && hit(workspace, [1, 1], 230, 150) === 0
+                && hit(workspace, [1, 1], 159, 150) === -1
 
             function hit(layout: frameLayout, progress: list<real>, x: real, y: real): int {
                 return layout.sectionAt(Qt.point(x, y), layout.inputRects(progress));
@@ -96,7 +106,7 @@ int main(int argc, char **argv)
 
     bool passed = true;
     for (const char *check : {"defaults", "orientations", "shoulderMask", "simultaneous",
-                              "smallOpening", "portraitOpening", "emptyOutput"}) {
+                              "smallOpening", "portraitOpening", "emptyOutput", "workspaceDrawer"}) {
         if (!checks->property(check).toBool()) {
             qCritical() << "Frame geometry check failed:" << check;
             passed = false;

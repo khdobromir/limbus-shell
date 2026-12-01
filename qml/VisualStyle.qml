@@ -6,9 +6,9 @@ QtObject {
 
     readonly property bool glass: Quickshell.env("LIMBUS_MATERIAL") === "glass"
     readonly property color background: systemPalette.background || overrideColor("BACKGROUND", "#181b21")
-    readonly property bool light: 0.2126 * background.r + 0.7152 * background.g + 0.0722 * background.b > 0.55
-    readonly property color foreground: systemPalette.foreground || overrideColor("FOREGROUND",
-        light ? "#20242b" : "#e8edf4")
+    readonly property real backgroundLuminance: luminance(background)
+    readonly property bool light: backgroundLuminance + 0.05 >= Math.sqrt(0.05 * 1.05)
+    readonly property color foreground: systemPalette.foreground || overrideColor("FOREGROUND", fallbackForeground())
     readonly property color accent: systemPalette.accent || overrideColor("ACCENT",
         light ? "#275d9e" : "#8cb4ee")
     readonly property color muted: systemPalette.muted
@@ -26,6 +26,23 @@ QtObject {
     readonly property font textFont: Application.font
     readonly property int spacing: 8
     readonly property int componentRadius: 6
+    readonly property color urgent: systemPalette.urgent || (light ? "#9a342c" : "#ffad9f")
+
+    function linear(channel: real): real {
+        return channel <= 0.04045 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4);
+    }
+
+    function luminance(color: color): real {
+        return 0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b);
+    }
+
+    function fallbackForeground(): color {
+        const preferred = Qt.color(light ? "#20242b" : "#e8edf4");
+        const ink = luminance(preferred);
+        const contrast = (Math.max(ink, backgroundLuminance) + 0.05)
+            / (Math.min(ink, backgroundLuminance) + 0.05);
+        return contrast >= 4.5 ? preferred : light ? "#000000" : "#ffffff";
+    }
 
     function overrideColor(name: string, fallback: color): color {
         const text = Quickshell.env("LIMBUS_" + name);

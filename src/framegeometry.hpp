@@ -18,6 +18,7 @@ struct FrameSectionSpec
     Q_PROPERTY(int length MEMBER length)
     Q_PROPERTY(int depth MEMBER depth)
     Q_PROPERTY(int activationLength MEMBER activationLength)
+    Q_PROPERTY(qreal shoulderFraction MEMBER shoulderFraction)
 
 public:
     int edge = -1;
@@ -25,6 +26,7 @@ public:
     int length = 0;
     int depth = 0;
     int activationLength = 0;
+    qreal shoulderFraction = 1.0 / 3;
 };
 
 struct FrameLayout

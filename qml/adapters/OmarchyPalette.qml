@@ -13,14 +13,17 @@ QtObject {
 
     property var snapshot: ({})
     property string lastRead: ""
+    property bool reloadPending: false
 
     readonly property FileView colors: FileView {
-        path: theme.directory ? theme.directory + "/colors.toml" : ""
         watchChanges: true
-        preload: false
-        blockAllReads: true
+        blockLoading: false
         printErrors: false
-        onFileChanged: Qt.callLater(theme.refresh)
+        onFileChanged: theme.scheduleReload()
+        onLoaded: {
+            if (theme.enabled && !theme.reloadPending)
+                theme.publish(text());
+        }
     }
 
     // FileView 0.3.2 watches the path's parent even when the path is a directory.
@@ -29,18 +32,27 @@ QtObject {
         path: theme.directory
         watchChanges: true
         preload: false
-        onFileChanged: Qt.callLater(theme.refresh)
+        onFileChanged: theme.scheduleReload()
     }
 
-    Component.onCompleted: Qt.callLater(theme.refresh)
+    onDirectoryChanged: scheduleReload()
+    Component.onCompleted: scheduleReload()
+
+    function scheduleReload(): void {
+        reloadPending = true;
+        Qt.callLater(theme.refresh);
+    }
 
     function refresh(): void {
-        if (!theme.enabled)
-            return;
+        // Changing the path cancels an in-flight read; reload() alone can reuse it.
+        colors.path = "";
+        directoryWatch.reload();
+        reloadPending = false;
+        if (directory)
+            colors.path = directory + "/colors.toml";
+    }
 
-        // Reattach to the current file and parent before making the small local read.
-        colors.reload();
-        const raw = colors.text();
+    function publish(raw: string): void {
         if (raw === lastRead)
             return;
         lastRead = raw;
@@ -53,6 +65,7 @@ QtObject {
                 background: background,
                 foreground: foreground,
                 accent: colorValue(keys, "accent"),
+                urgent: colorValue(keys, "red"),
                 muted: colorValue(keys, "muted"),
                 border: colorValue(keys, "selection")
             };

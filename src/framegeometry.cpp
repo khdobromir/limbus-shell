@@ -101,7 +101,9 @@ FrameLayout FrameGeometry::layout(QSizeF output, int thickness, int radius,
             if (frame.thickness == 0 || reach <= frame.thickness || span < 4)
                 continue;
 
-            const int shoulder = span / 3;
+            const qreal fraction = std::isfinite(section.shoulderFraction)
+                ? std::clamp(section.shoulderFraction, 0.0, 1.0 / 3) : 1.0 / 3;
+            const int shoulder = std::clamp(static_cast<int>(span * fraction), 1, span / 3);
             const int plateau = span - 2 * shoulder;
             const int activation = section.activationLength > 0 ? std::min(section.activationLength, plateau)
                                                                 : plateau;
