@@ -1,6 +1,6 @@
 # Limbus
 
-Limbus is a theme-independent desktop shell for Hyprland. The Stage 03 prototype draws a thin continuous frame with five expandable hover sections, fixed workspace reservation, and Solid and Liquid Glass materials. See the [architecture and baseline](ARCHITECTURE.md) and the [roadmap](ROADMAP.md).
+Limbus is a theme-independent desktop shell for Hyprland. The Stage 04 prototype draws a thin continuous frame with five expandable hover sections, fixed workspace reservation, and a shared palette for Solid and Liquid Glass. It can follow the active Omarchy theme while running. See the [architecture and baseline](ARCHITECTURE.md) and the [roadmap](ROADMAP.md).
 
 ## Build and check
 
@@ -21,7 +21,12 @@ Use `debug` in all three commands for Debug. CTest checks geometry and dynamic Q
 Run the prototype from the repository root in a Hyprland session.
 
 ```sh
+# Solid with the standalone palette
 QML_IMPORT_PATH="$PWD/build/release/qml" quickshell -n -p "$PWD/qml/shell.qml"
+
+# Liquid Glass with live Omarchy colors
+LIMBUS_THEME=omarchy LIMBUS_MATERIAL=glass \
+  QML_IMPORT_PATH="$PWD/build/release/qml" quickshell -n -p "$PWD/qml/shell.qml"
 ```
 
 Stop the foreground process with Ctrl+C, or use `quickshell kill -p "$PWD/qml/shell.qml"` from the same session. The absolute configuration path scopes shutdown to Limbus. For a Debug run, use `build/debug/qml`.
@@ -36,15 +41,16 @@ Prefix the launch command with any startup settings from the table.
 | `LIMBUS_EXPAND_MS`, `LIMBUS_COLLAPSE_MS` | 220 and 180 ms for full travel |
 | `LIMBUS_HOVER_MS`, `LIMBUS_LEAVE_MS` | 100 ms before expansion and 200 ms before collapse |
 | `LIMBUS_ANIMATIONS` | Set to `0` for immediate geometry changes after the hover delays |
-| `LIMBUS_GLASS_OPACITY` | 0.72, range 0.1–1 |
-| `LIMBUS_THEME` | Standalone by default. Set to `omarchy` to read the active Omarchy palette once at startup. |
+| `LIMBUS_GLASS_OPACITY` | 0.85, range 0.1–1 |
+| `LIMBUS_GLASS_OUTLINE_OPACITY` | 0.15, range 0–1. Use 0 to hide the outline. |
+| `LIMBUS_THEME` | Standalone by default. Set to `omarchy` to follow the active `colors.toml`. |
 | `LIMBUS_BACKGROUND`, `LIMBUS_FOREGROUND`, `LIMBUS_ACCENT`, `LIMBUS_MUTED`, `LIMBUS_BORDER` | Standalone palette overrides in `#RRGGBB` form, also used for missing Omarchy colors. |
 
-For example, prefix the command with `LIMBUS_THEME=omarchy LIMBUS_MATERIAL=glass`. Restart Limbus to apply changes.
+Restart Limbus to change launch settings. In Omarchy mode, a palette with valid top-level `background` and `foreground` colors takes precedence and updates all outputs on file changes. Optional colors use the system value when available, then a valid environment override, then a default based on the active background. Omarchy's `muted` tints the primary text color to keep secondary text readable. Limbus keeps the last valid palette through missing or incomplete files and uses the standalone palette until the first valid load. Standalone mode requires only the normal Quickshell dependencies.
 
 ### Optional Hyprland blur
 
-Liquid Glass remains translucent with the default compositor configuration. On Hyprland 0.57, enable global decoration blur and add the rule below to your Lua configuration, then reload it.
+Liquid Glass falls back to translucency. On Hyprland 0.57.2, enable `decoration.blur.enabled` and add the rule below to your Lua configuration, then run `hyprctl reload`.
 
 ```lua
 hl.layer_rule({
@@ -54,7 +60,7 @@ hl.layer_rule({
 })
 ```
 
-Remove the rule and reload to undo it. The alpha threshold leaves the transparent center clear. Solid uses its own layer namespace.
+Remove the rule and reload to undo it. Restore the former global blur setting if you changed it. The alpha threshold leaves the transparent center clear. Solid uses `limbus-solid`. Quickshell fixes the namespace when it connects the layer, so switching materials requires relaunching Limbus. [Hyprland layer rules](https://wiki.hypr.land/0.57.0/configuring/core/rules/layer-rules/) · [Quickshell WlrLayershell](https://quickshell.org/docs/v0.3.2/types/Quickshell.Wayland/WlrLayershell/)
 
 ### Manual acceptance
 
@@ -63,6 +69,7 @@ Remove the rule and reload to undo it. The alpha threshold leaves the transparen
 3. Move between the two top markers and then to a different edge. The old section should retreat as the new one opens. Sweep across the markers without pausing, then stop on one and check that only the final section stays open.
 4. Compare reservation and tiled window geometry before, during and after a transition. Click a window in the transparent center and in the area an expanded section has just vacated. Check that the application keeps keyboard focus during hover. Enter true fullscreen to check stacking. Stop Limbus and verify that the pre-launch reservation returns.
 5. Repeat with `LIMBUS_MATERIAL=glass`. With the optional rule, open a section over a patterned window and check that the exposed center stays clear.
+6. With `LIMBUS_THEME=omarchy`, open a preview and click **Select**. Switch between light and dark palettes while Limbus runs. Check the open section, selection, all outputs, reservation and tiled window geometry. To exercise failure and recovery, launch with `HOME` pointing to a test directory and place copies of palettes under `.local/state/omarchy/current/theme/`. Try a missing or incomplete `colors.toml`, then replace the file, the directory, and a symlink used as the theme directory.
 
 Each marker indicates a permanent activation band. Each expanding or collapsing section contributes up to 16 rectangles to the input mask, including its curved shoulders. Pointer input can extend slightly beyond the visible curve at the band boundaries. Decorative stretches of the frame pass input through. The compositor owns blur and fullscreen stacking.
 

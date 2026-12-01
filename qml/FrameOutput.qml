@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls.Basic as Basic
 import QtQml.Models
 import Quickshell
 import Quickshell.Wayland
@@ -12,6 +13,7 @@ Scope {
 
     required property ShellScreen screen
     required property Standalone settings
+    required property VisualStyle visualStyle
 
     readonly property int collapsedThickness: view.metrics.thickness
 
@@ -20,13 +22,51 @@ Scope {
 
         required property string label
 
-        content: Text {
-            text: demo.label
-            textFormat: Text.PlainText
-            color: output.settings.foreground
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            visible: width >= implicitWidth + 8 && height >= implicitHeight + 8
+        content: Item {
+            Column {
+                id: preview
+
+                anchors.centerIn: parent
+                spacing: output.visualStyle.spacing
+                visible: parent.width >= implicitWidth + spacing && parent.height >= implicitHeight + spacing
+
+                Text {
+                    anchors.horizontalCenter: preview.horizontalCenter
+                    text: demo.label
+                    textFormat: Text.PlainText
+                    font: output.visualStyle.textFont
+                    color: output.visualStyle.foreground
+                }
+
+                Text {
+                    anchors.horizontalCenter: preview.horizontalCenter
+                    text: output.visualStyle.glass ? qsTr("Liquid Glass") : qsTr("Solid")
+                    textFormat: Text.PlainText
+                    font: output.visualStyle.textFont
+                    color: output.visualStyle.muted
+                }
+
+                Basic.Button {
+                    id: selection
+
+                    anchors.horizontalCenter: preview.horizontalCenter
+                    text: qsTr("Select")
+                    font: output.visualStyle.textFont
+                    checkable: true
+                    hoverEnabled: true
+                    padding: output.visualStyle.spacing
+                    palette.buttonText: output.visualStyle.foreground
+                    palette.brightText: output.visualStyle.foreground
+
+                    background: Rectangle {
+                        radius: output.visualStyle.componentRadius
+                        color: selection.checked ? output.visualStyle.selected
+                            : selection.hovered ? output.visualStyle.hover : output.visualStyle.surface
+                        border.color: selection.checked || selection.hovered
+                            ? output.visualStyle.accent : output.visualStyle.border
+                    }
+                }
+            }
         }
     }
 
@@ -43,7 +83,7 @@ Scope {
         exclusionMode: ExclusionMode.Ignore
         layer: WlrLayer.Top
         keyboardFocus: WlrKeyboardFocus.None
-        namespace: output.settings.glass ? "limbus-glass" : "limbus-solid"
+        namespace: output.visualStyle.glass ? "limbus-glass" : "limbus-solid"
 
         mask: Region { id: inputMask }
 
@@ -74,10 +114,10 @@ Scope {
             collapseDuration: output.settings.collapseDuration
             activationDelay: output.settings.activationDelay
             collapseDelay: output.settings.collapseDelay
-            fill: output.settings.fill
-            accent: output.settings.accent
-            muted: output.settings.muted
-            outline: output.settings.outline
+            fill: output.visualStyle.fill
+            accent: output.visualStyle.accent
+            muted: output.visualStyle.muted
+            outline: output.visualStyle.outline
 
             sections: [
                 DemoSection {

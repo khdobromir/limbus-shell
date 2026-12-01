@@ -36,6 +36,7 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/shell.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/FrameOutput.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/Reservation.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/VisualStyle.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/adapters/Standalone.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/adapters/OmarchyPalette.qml"
     )
