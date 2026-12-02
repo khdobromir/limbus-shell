@@ -30,6 +30,7 @@ Flickable {
     contentHeight: body.height
     boundsBehavior: Flickable.StopAtBounds
     clip: true
+    enabled: expanded
 
     Basic.ScrollBar.vertical: Basic.ScrollBar {
         policy: center.contentHeight > center.height ? Basic.ScrollBar.AlwaysOn : Basic.ScrollBar.AlwaysOff

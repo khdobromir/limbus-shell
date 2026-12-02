@@ -103,6 +103,7 @@ class ReplacementTest(unittest.TestCase):
         self.assertTrue(start_new_session)
         preflight = env.get("LIMBUS_PREFLIGHT") == "1"
         self.assertEqual(env.get("LIMBUS_TRAY"), "0" if preflight else "1")
+        self.assertEqual(env.get("LIMBUS_REPLACING"), None if preflight else "1")
         entry = self.entry(300003, "preflight" if preflight else "limbus", supervisor.CONFIG)
         status = 7 if not preflight and self.failed_start else None
         if status is None:

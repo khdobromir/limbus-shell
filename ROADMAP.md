@@ -20,9 +20,11 @@ Implement one requested stage at a time. These are scope boundaries, not a reque
 
 Stages 01–04 established the frame and material system. Stage 05 passed 16 of 17 user checks, including handoff and normal restoration. Live theme switching was the remaining check. Stage 05.1 fixes the replacement launch default and has a separate [manual acceptance](README.md#manual-acceptance) for the active desktop.
 
-Stage 06 adds the left system dashboard, shared Quickshell device state, opt-in Open-Meteo weather and optional tray ownership. Wi-Fi authentication and Bluetooth pairing use available system tools. Internal brightness uses the Linux backlight class. The nested compositor verified reservation stability, drawer behavior and tray ownership on a private D-Bus. Active hardware and attended Omarchy handoff remain manual acceptance.
+Stage 06 adds the left system dashboard, shared Quickshell device state, opt-in Open-Meteo weather and optional tray ownership. Wi-Fi authentication and Bluetooth pairing use available system tools. Internal brightness uses the Linux backlight class. The nested compositor verified fixed reservations, drawer behavior, tray registration and activation on a private D-Bus, and mute on a synthetic PipeWire sink. Active hardware and attended Omarchy handoff remain manual acceptance.
 
 Stage 07 adds the bottom MPRIS center with a shared automatic or explicit player selection. A private D-Bus fixture verified player arrival and removal, external play/pause changes, commands and seeking. Spotify Connect remains optional follow-up work. The native Spotify player can appear through standard MPRIS.
+
+Stage 08 adds application and window search, direct command mode, a compact main menu and focused-output launcher IPC. A nested two-output session verified keyboard and window focus, terminal desktop entries, output removal and click-through. Clipboard history remains out of scope.
 
 ## Omarchy bar coverage
 
@@ -30,7 +32,7 @@ The installed reference for Stage 06 was Omarchy `4.6.0.r8798.gdbc2c90`, its shi
 
 | Function | Stage | Interface |
 | --- | --- | --- |
-| Main menu | 08, 11 | Desktop entries and standard session actions. Omarchy-specific menu commands and shortcuts belong in its adapter. |
+| Main menu | 08, 11 | GIO desktop activation, direct commands and standard session actions. Omarchy-specific menu commands and shortcuts belong in its adapter. |
 | Workspaces and windows | 05, 05.1 | Quickshell Hyprland and Wayland toplevel models, with desktop entries for app icons. |
 | Clock and calendar | 06 | Qt date, time and locale APIs. |
 | World clock | 06 | Qt time-zone data and configurable cities. |

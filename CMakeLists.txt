@@ -5,7 +5,9 @@ set(CMAKE_CXX_STANDARD 26)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Qml Quick Network DBus)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Qml Quick Network DBus Concurrent)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-unix-2.0)
 qt_standard_project_setup(REQUIRES 6.8)
 
 set(qml_import_root "${CMAKE_CURRENT_BINARY_DIR}/qml")
@@ -18,10 +20,11 @@ qt_add_qml_module(limbuscore
     OUTPUT_DIRECTORY "${qml_import_root}/Limbus/Core"
     SOURCES src/framegeometry.hpp src/framegeometry.cpp
         src/weather.hpp src/weather.cpp src/sessiontools.hpp src/sessiontools.cpp
+        src/launchercatalog.hpp src/launchercatalog.cpp
     QML_FILES src/FrameView.qml src/FrameSection.qml
 )
 target_include_directories(limbuscore PRIVATE src)
-target_link_libraries(limbuscore PRIVATE Qt6::Quick Qt6::Network Qt6::DBus)
+target_link_libraries(limbuscore PRIVATE Qt6::Quick Qt6::Network Qt6::DBus Qt6::Concurrent PkgConfig::GIO)
 
 include(CTest)
 if(BUILD_TESTING)
@@ -37,6 +40,11 @@ if(BUILD_TESTING)
     target_include_directories(weather_test PRIVATE src)
     target_link_libraries(weather_test PRIVATE Qt6::Qml Qt6::Network)
     add_test(NAME weather-forecast-validation COMMAND weather_test)
+    qt_add_executable(launcher_test tests/launcher_test.cpp src/launchercatalog.cpp)
+    set_target_properties(launcher_test PROPERTIES QT_QML_MODULE_NO_IMPORT_SCAN TRUE)
+    target_include_directories(launcher_test PRIVATE src)
+    target_link_libraries(launcher_test PRIVATE Qt6::Qml Qt6::Concurrent PkgConfig::GIO)
+    add_test(NAME launcher-query COMMAND launcher_test "${CMAKE_CURRENT_SOURCE_DIR}/tests")
     add_test(NAME omarchy-theme-reload COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/tests/theme_reload.sh"
         "${QUICKSHELL_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}")
     set_tests_properties(omarchy-theme-reload PROPERTIES TIMEOUT 20)
@@ -59,6 +67,7 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/DashboardStrip.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/DrawerText.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/FrameButton.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/Launcher.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/MediaCenter.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/MediaState.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/NetworkControls.qml"

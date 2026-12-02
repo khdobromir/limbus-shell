@@ -1,12 +1,12 @@
 # Limbus
 
-Limbus is a theme-independent desktop shell for Hyprland. A 40-logical-pixel primary bar on the left joins the 15-pixel top, right and bottom edges in one continuous frame. The left bar contains workspaces, the focused app, and system indicators. Its drawers open inward over windows. Solid and Liquid Glass share the same geometry and can follow the active Omarchy palette. See the [architecture and baseline](ARCHITECTURE.md) and the [roadmap](ROADMAP.md).
+Limbus is a theme-independent desktop shell for Hyprland. A 40-logical-pixel primary bar on the left joins the 15-pixel top, right and bottom edges in one continuous frame. The left bar contains the menu, workspaces, focused app and system indicators. The top launcher, left dashboard and bottom media center open inward over windows. Solid and Liquid Glass share the same geometry and can follow the active Omarchy palette. See the [architecture and baseline](ARCHITECTURE.md) and the [roadmap](ROADMAP.md).
 
 ## Build and check
 
-Use CMake 4.2+, Ninja, Clang with support for `-std=c++26`, Qt 6.8+ with Qt Quick, QML and Wayland, and Quickshell 0.3.2 with layer-shell support. Build against the same Qt kit used by Quickshell. The validated combination is Qt 6.12.1, Quickshell 0.3.2 and Hyprland 0.57.2.
+Use CMake 4.2+, Ninja, Clang with support for `-std=c++26`, Qt 6.8+ with Qt Quick, QML and Wayland, GLib GIO and pkg-config, and Quickshell 0.3.2 with layer-shell support. Build against the same Qt kit used by Quickshell. The validated combination is Qt 6.12.1, Quickshell 0.3.2 and Hyprland 0.57.2.
 
-On Arch-based systems the package set is `clang cmake ninja qt6-base qt6-declarative qt6-wayland quickshell hyprland python`. If any are missing, install the missing packages with `sudo pacman -S --needed <missing-packages>` using the same repositories as the compositor and Quickshell. Building and running Limbus use no elevated privileges or system installation.
+On Arch-based systems the package set is `clang cmake ninja qt6-base qt6-declarative qt6-wayland quickshell hyprland glib2 pkgconf python`. If any are missing, install the missing packages with `sudo pacman -S --needed <missing-packages>` using the same repositories as the compositor and Quickshell. Building and running Limbus use no elevated privileges or system installation.
 
 ```sh
 cmake --preset release
@@ -14,7 +14,7 @@ cmake --build --preset release
 ctest --preset release
 ```
 
-Use `debug` in all three commands for Debug. CTest uses Quickshell and Python 3 to check geometry, dynamic QML import, weather response validation, theme replacement, supervisor recovery with isolated fixtures, and `qmllint`.
+Use `debug` in all three commands for Debug. CTest uses Quickshell and Python 3 to check geometry, dynamic QML import, weather response validation, launcher ranking and command parsing, theme replacement, supervisor recovery with isolated fixtures, and `qmllint`.
 
 ## Run and stop
 
@@ -100,6 +100,29 @@ Use disposable playback to check both external state updates and the drawer’s 
 
 The native Spotify app works through MPRIS when it publishes a player. A Spotify Connect adapter is deferred. Omarchy Spotify Core documents a versioned socket with device-bound commands, reconciliation and cooldown state. The existing subscriber is coupled to the Omarchy widget. A Limbus adapter needs its own revision, pending-command and target-lifetime validation before offering remote controls. [Omarchy Spotify IPC v1](https://github.com/khdobromir/omarchy-spotify#ipc-v1)
 
+## Launcher and search
+
+Click **☰** on the left or the top chevron. Type an application name, keyword, window title, application name or workspace. Use Up and Down to select, Enter or click to activate, and Escape to dismiss. With an empty query, the main menu gives access to the dashboard, media center, network settings and power actions. Log out is available in independent mode and requires confirmation.
+
+Start the query with `>` for explicit command mode. Enter or **Run** starts the named program. Use double quotes around arguments containing spaces. Pipes, redirects and variable expansions are passed as literal arguments. Terminal desktop entries use the system's configured terminal launcher. On Arch, `xdg-terminal-exec` with an available terminal provides that integration.
+
+Use the same absolute configuration path as the launch command. Open and toggle select the compositor’s focused output. They return its name when the launcher opens. Close returns the name of the output it closed. An empty response means there is no launcher open after the operation.
+
+```sh
+quickshell ipc -p "$PWD/qml/shell.qml" call launcher open
+quickshell ipc -p "$PWD/qml/shell.qml" call launcher toggle
+quickshell ipc -p "$PWD/qml/shell.qml" call launcher close
+```
+
+Example Hyprland 0.57 Lua binding. Adjust the configuration path and choose an unused shortcut.
+
+```lua
+hl.bind("SUPER + SHIFT + SPACE",
+    hl.dsp.exec_cmd([[quickshell ipc -p "$HOME/programming/projects/limbus-shell/qml/shell.qml" call launcher toggle]]))
+```
+
+For manual acceptance, open a disposable terminal named `Limbus workspace test`, put it on another workspace, and focus it from launcher search. Compare `hyprctl -j activewindow` and `hyprctl -j monitors`. Type `> /usr/bin/true` and press Enter to check command mode. Check normal typing after Escape, mouse clicks through the clear center and the output selected by IPC on a second monitor.
+
 ## Temporarily replace Omarchy Shell
 
 From an independent terminal inside the unlocked Hyprland session, build Limbus and stop any independent Limbus instance. Run the replacement supervisor with Python 3 available.
@@ -144,7 +167,7 @@ hyprctl eval 'if limbus_appearance_preview then hl.config(limbus_appearance_prev
 
 1. With two tiled windows open, capture `hyprctl -j monitors` and `hyprctl -j clients`. Launch Limbus and check the flush frame, continuous corners, and the 40 px left bar with three 15 px edges. On an otherwise unreserved output, `reserved` reads `[40,15,15,15]` in left, top, right, bottom order. With an existing bar, compare against the pre-launch baseline. Restart with `LIMBUS_PRIMARY_WIDTH=48` to check the left edge independently.
 2. Hover the workspace and system indicator strips. Move right into the workspace drawer and onto a curved shoulder. Leave, then return while it is closing. The same section should resume opening without a jump. Check that text and controls stay within the flat part of the expanding contour.
-3. Move between the workspace and dashboard activation bands. The old section should retreat as the new one opens. Sweep across both bands without pausing, then stop on one and check that only the final section stays open.
+3. Move between the workspace, dashboard and media activation bands. The old section should retreat as the new one opens. Sweep across the bands without pausing, then stop on one and check that only the final section stays open.
 4. Compare reservation and tiled window geometry before, during and after a transition. Click a window in the transparent center and in the area an expanded section has just vacated. Check that the application keeps keyboard focus during hover. Enter true fullscreen to check stacking. Stop Limbus and verify that the pre-launch reservation returns.
 5. Repeat with `LIMBUS_MATERIAL=glass`. With the optional rule, open a section over a patterned window and check that the exposed center stays clear.
 6. Follow [Omarchy theme switching](#omarchy-theme-switching) in an independent launch and during an attended replacement.

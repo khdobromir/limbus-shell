@@ -9,6 +9,7 @@ QtObject {
     property Component content
     property Component collapsedContent
     property bool loadOnExpand: false
+    property bool hoverOpens: true
     property real progress: 0
 
     objectName: sectionId

@@ -59,7 +59,8 @@ Item {
 
     onHoveredIndexChanged: {
         activation.stop();
-        if (explicitIndex !== -1 || hoveredIndex === -1 || hoveredIndex === targetIndex)
+        if (explicitIndex !== -1 || hoveredIndex === -1 || hoveredIndex === targetIndex
+            || !sections[hoveredIndex].hoverOpens)
             return;
         if (sections[hoveredIndex].progress > 0 || activationDelay === 0)
             setTarget(hoveredIndex);
@@ -78,7 +79,8 @@ Item {
 
         interval: frame.activationDelay
         onTriggered: {
-            if (frame.hoveredIndex !== -1)
+            if (frame.explicitIndex === -1 && frame.hoveredIndex !== -1
+                && frame.sections[frame.hoveredIndex].hoverOpens)
                 frame.setTarget(frame.hoveredIndex);
         }
     }

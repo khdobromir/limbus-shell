@@ -2,12 +2,14 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell.Services.UPower
+import "adapters"
 
 Column {
     id: pane
 
     required property VisualStyle visualStyle
     required property SystemState system
+    required property HyprlandState desktop
 
     property string pending: ""
     property string failure: ""
@@ -16,6 +18,8 @@ Column {
     Component.onCompleted: system.tools.checkPowerActions()
 
     function actionName(action: string): string {
+        if (action === "LogOut")
+            return qsTr("Log out");
         return action === "Reboot" ? qsTr("Restart") : qsTr("Shut down");
     }
 
@@ -61,9 +65,18 @@ Column {
         }
     }
 
+    FrameButton {
+        width: pane.width
+        visualStyle: pane.visualStyle
+        text: qsTr("Log out")
+        visible: pane.desktop.canLogOut && pane.pending === ""
+        onClicked: pane.pending = "LogOut"
+    }
+
     DrawerText {
         visualStyle: pane.visualStyle
-        text: qsTr("%1 this computer?").arg(pane.actionName(pane.pending))
+        text: pane.pending === "LogOut" ? qsTr("End this desktop session?")
+            : qsTr("%1 this computer?").arg(pane.actionName(pane.pending))
         visible: pane.pending !== ""
         color: pane.visualStyle.urgent
     }
@@ -77,7 +90,10 @@ Column {
             const action = pane.pending;
             pane.pending = "";
             pane.failure = "";
-            pane.system.tools.requestPowerAction(action);
+            if (action === "LogOut")
+                pane.desktop.logOut();
+            else
+                pane.system.tools.requestPowerAction(action);
         }
     }
 

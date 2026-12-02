@@ -13,6 +13,9 @@ Flickable {
     required property SystemState system
     required property HyprlandState desktop
     required property string page
+    required property bool pinned
+
+    signal dismissed()
     required property string screenName
     required property string screenDescription
     required property bool internalScreen
@@ -36,6 +39,14 @@ Flickable {
         topPadding: dashboard.visualStyle.spacing
         bottomPadding: topPadding
         spacing: dashboard.visualStyle.spacing
+
+        FrameButton {
+            width: body.width
+            visible: dashboard.pinned
+            visualStyle: dashboard.visualStyle
+            text: qsTr("Close dashboard")
+            onClicked: dashboard.dismissed()
+        }
 
         Loader {
             width: body.width
@@ -250,7 +261,11 @@ Flickable {
 
     Component {
         id: powerPage
-        PowerControls { visualStyle: dashboard.visualStyle; system: dashboard.system }
+        PowerControls {
+            visualStyle: dashboard.visualStyle
+            system: dashboard.system
+            desktop: dashboard.desktop
+        }
     }
 
     Component {

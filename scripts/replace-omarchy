@@ -296,7 +296,7 @@ def replace(args, session, journal):
             raise InterruptedError(f"Interrupted by signal {interrupted}.")
 
         env.pop("LIMBUS_PREFLIGHT", None)
-        env["LIMBUS_TRAY"] = "1"
+        env.update(LIMBUS_TRAY="1", LIMBUS_REPLACING="1")
         child = subprocess.Popen(command, env=env, start_new_session=True)
         state["limbus"] = wait_for(registered, 8, "Limbus did not register.")
         save()

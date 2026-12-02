@@ -10,6 +10,9 @@ QtObject {
     id: state
 
     required property bool interactive
+    readonly property bool canLogOut: interactive && Quickshell.env("LIMBUS_REPLACING") !== "1"
+    readonly property HyprlandMonitor focusedMonitor: Hyprland.focusedMonitor
+    readonly property list<HyprlandToplevel> windows: Hyprland.toplevels.values
     property var keyboards: []
     property string keyboardError: ""
     property bool keyboardRefreshPending: false
@@ -171,6 +174,11 @@ QtObject {
         } else if (!destination.includes(",")) {
             Hyprland.dispatch("movetoworkspacesilent " + destination + "," + selector);
         }
+    }
+
+    function logOut(): void {
+        if (canLogOut)
+            Hyprland.dispatch(Hyprland.usingLua ? "hl.dsp.exit()" : "exit");
     }
 
     function desktopEntry(window: HyprlandToplevel): DesktopEntry {
