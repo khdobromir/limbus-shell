@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls.Basic as Basic
-import Quickshell
 import Quickshell.Services.UPower
 import Quickshell.Services.SystemTray
 import "adapters"
@@ -12,13 +11,15 @@ Flickable {
 
     required property VisualStyle visualStyle
     required property SystemState system
+    required property MediaState media
     required property HyprlandState desktop
 
     signal selected(string page)
+    signal mediaRequested()
 
     readonly property string time: Qt.formatTime(system.clock.date, system.timeFormat)
-    readonly property int slot: Math.max(24, Math.min(34, Math.floor((height - 9) / (hasTrayIcon ? 10 : 9))))
-    readonly property bool hasTrayIcon: height >= 249 && system.trayItems.length > 0
+    readonly property int slot: Math.max(24, Math.min(34, Math.floor((height - 9) / (hasTrayIcon ? 11 : 10))))
+    readonly property bool hasTrayIcon: height >= 273 && system.trayItems.length > 0
     readonly property int extraTrayItems: system.trayItems.length - (hasTrayIcon ? 1 : 0)
 
     contentWidth: width
@@ -58,6 +59,13 @@ Flickable {
             description: forecast.code === undefined ? qsTr("Weather")
                 : qsTr("Weather · %1").arg(strip.system.weatherCondition(forecast.code))
             onClicked: strip.selected("weather")
+        }
+
+        StripButton {
+            text: strip.media.player?.isPlaying ? "▶" : "♫"
+            ink: strip.media.player?.isPlaying ? strip.visualStyle.accent : strip.visualStyle.foreground
+            description: strip.media.player?.trackTitle || qsTr("Media center")
+            onClicked: strip.mediaRequested()
         }
 
         Repeater {

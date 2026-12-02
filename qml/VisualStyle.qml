@@ -24,6 +24,11 @@ QtObject {
     readonly property color outline: withAlpha(border, glass ? opacitySetting("GLASS_OUTLINE_OPACITY", 0, 0.15) : 0)
 
     readonly property font textFont: Application.font
+    readonly property font headingFont: {
+        const font = textFont;
+        font.weight = Font.DemiBold;
+        return font;
+    }
     readonly property int spacing: 8
     readonly property int componentRadius: 6
     readonly property color urgent: systemPalette.urgent || (light ? "#9a342c" : "#ffad9f")

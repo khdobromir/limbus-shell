@@ -59,6 +59,8 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/DashboardStrip.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/DrawerText.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/FrameButton.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/MediaCenter.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/MediaState.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/NetworkControls.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/PowerControls.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/SystemState.qml"

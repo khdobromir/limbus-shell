@@ -17,8 +17,16 @@ Scope {
     required property HyprlandState desktop
     required property bool mapSurfaces
     required property SystemState system
+    required property MediaState media
 
     property string dashboardPage: "calendar"
+
+    function toggleMedia(): void {
+        if (view.explicitIndex === view.sections.indexOf(mediaSection))
+            view.closeSection();
+        else
+            view.openSection(mediaSection);
+    }
 
     // Same order as Hyprland's monitor reservation array.
     readonly property list<int> reservation: [
@@ -123,7 +131,7 @@ Scope {
                     loadOnExpand: true
                     geometry: ({ edge: FrameGeometry.Left, position: 0.60, shoulderFraction: 0.05,
                         activationLength: 360,
-                        length: Math.round(Math.min(output.outputSize.height * 0.34, output.settings.drawerLength)),
+                        length: Math.round(Math.min(output.outputSize.height * 0.36, output.settings.drawerLength)),
                         depth: output.settings.drawerDepth })
 
                     collapsedContent: Component {
@@ -131,10 +139,14 @@ Scope {
                             active: output.system !== null
                             sourceComponent: DashboardStrip {
                                 system: output.system
+                                media: output.media
                                 desktop: output.desktop
                                 visualStyle: output.visualStyle
+                                onMediaRequested: output.toggleMedia()
                                 onSelected: page => {
                                     output.dashboardPage = page;
+                                    if (view.explicitIndex !== -1)
+                                        view.closeSection();
                                     view.setTarget(view.sections.indexOf(dashboardSection));
                                 }
                             }
@@ -155,6 +167,29 @@ Scope {
                             screenDescription: output.monitor?.lastIpcObject.description ?? ""
                             internalScreen: /^(eDP|LVDS|DSI)-/.test(screenName)
                             screenSize: output.outputSize
+                        }
+                    }
+                },
+                FrameSection {
+                    id: mediaSection
+
+                    sectionId: "media"
+                    loadOnExpand: true
+                    geometry: ({ edge: FrameGeometry.Bottom, position: 0.52, shoulderFraction: 0.08,
+                        length: Math.round(Math.min(output.outputSize.width * 0.50, output.settings.drawerLength * 1.6)),
+                        depth: output.settings.drawerDepth })
+
+                    content: Item {
+                        MediaCenter {
+                            anchors {
+                                fill: parent
+                                bottomMargin: output.reservation[3]
+                            }
+                            visualStyle: output.visualStyle
+                            media: output.media
+                            system: output.system
+                            expanded: view.targetIndex === view.sections.indexOf(mediaSection)
+                            onDismissed: view.closeSection()
                         }
                     }
                 }

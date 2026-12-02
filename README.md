@@ -92,6 +92,14 @@ LIMBUS_WEATHER_LOCATION=48.86,2.35 LIMBUS_TIME_ZONES=UTC,Asia/Tokyo \
 
 With a disposable sink or a harmless adjustment, compare `wpctl get-volume @DEFAULT_AUDIO_SINK@` before and after the slider or scroll. Check the documented device pages using `nmcli device status`, `bluetoothctl devices Paired`, `brightnessctl -c backlight -m` and `upower -d` where installed. Use `busctl --user status org.kde.StatusNotifierWatcher` to identify the tray owner before and after an attended handoff. Verify restart and shutdown by opening and cancelling the confirmation.
 
+## Media center
+
+Click the left media indicator to open or close the bottom drawer. The bottom marker also opens on hover. The drawer shows the selected player’s metadata, playback state and time, and offers controls according to the player’s MPRIS capabilities. Scroll for shuffle, repeat, player selection and output volume. **Auto** keeps a playing player selected and changes player when the selection stops playing and another player is active. Selecting a player explicitly keeps it selected until it leaves or you return to Auto.
+
+Use disposable playback to check both external state updates and the drawer’s play/pause and seek. If installed, `playerctl -l` lists the MPRIS players and `playerctl -p <disposable-player> status` reads the playback state. Compare `hyprctl -j monitors` with the drawer open and closed. [MPRIS specification](https://specifications.freedesktop.org/mpris/latest/)
+
+The native Spotify app works through MPRIS when it publishes a player. A Spotify Connect adapter is deferred. Omarchy Spotify Core documents a versioned socket with device-bound commands, reconciliation and cooldown state. The existing subscriber is coupled to the Omarchy widget. A Limbus adapter needs its own revision, pending-command and target-lifetime validation before offering remote controls. [Omarchy Spotify IPC v1](https://github.com/khdobromir/omarchy-spotify#ipc-v1)
+
 ## Temporarily replace Omarchy Shell
 
 From an independent terminal inside the unlocked Hyprland session, build Limbus and stop any independent Limbus instance. Run the replacement supervisor with Python 3 available.

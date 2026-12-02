@@ -22,6 +22,8 @@ Stages 01–04 established the frame and material system. Stage 05 passed 16 of 
 
 Stage 06 adds the left system dashboard, shared Quickshell device state, opt-in Open-Meteo weather and optional tray ownership. Wi-Fi authentication and Bluetooth pairing use available system tools. Internal brightness uses the Linux backlight class. The nested compositor verified reservation stability, drawer behavior and tray ownership on a private D-Bus. Active hardware and attended Omarchy handoff remain manual acceptance.
 
+Stage 07 adds the bottom MPRIS center with a shared automatic or explicit player selection. A private D-Bus fixture verified player arrival and removal, external play/pause changes, commands and seeking. Spotify Connect remains optional follow-up work. The native Spotify player can appear through standard MPRIS.
+
 ## Omarchy bar coverage
 
 The installed reference for Stage 06 was Omarchy `4.6.0.r8798.gdbc2c90`, its shipped `config/omarchy/shell.json`, and the widget manifests under `shell/plugins`. The shipped bar places the menu and workspaces at the left, the clock and information around the center, and the tray and device controls at the right. The active-window widget is available in its manifest. Media is supplied through the audio panel and the MPRIS service. Limbus places compact indicators in the primary bar and uses the existing inward sections for details.

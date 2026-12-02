@@ -19,6 +19,12 @@ ShellRoot {
         sourceComponent: SystemState {}
     }
 
+    Loader {
+        id: mediaLoader
+        active: shell.mapSurfaces
+        sourceComponent: MediaState {}
+    }
+
     OmarchyPalette {
         id: omarchy
         enabled: Quickshell.env("LIMBUS_THEME") === "omarchy"
@@ -43,6 +49,7 @@ ShellRoot {
             desktop: desktopState
             mapSurfaces: shell.mapSurfaces
             system: systemLoader.item as SystemState
+            media: mediaLoader.item as MediaState
         }
     }
 
