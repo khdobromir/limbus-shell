@@ -6,8 +6,18 @@ import Quickshell.Io
 import "adapters"
 
 ShellRoot {
+    id: shell
+
+    readonly property bool mapSurfaces: Quickshell.env("LIMBUS_PREFLIGHT") !== "1"
+
     Standalone { id: launchSettings }
-    HyprlandState { id: desktopState }
+    HyprlandState { id: desktopState; interactive: shell.mapSurfaces }
+
+    Loader {
+        id: systemLoader
+        active: shell.mapSurfaces
+        sourceComponent: SystemState {}
+    }
 
     OmarchyPalette {
         id: omarchy
@@ -31,7 +41,8 @@ ShellRoot {
             settings: launchSettings
             visualStyle: style
             desktop: desktopState
-            mapSurfaces: Quickshell.env("LIMBUS_PREFLIGHT") !== "1"
+            mapSurfaces: shell.mapSurfaces
+            system: systemLoader.item as SystemState
         }
     }
 

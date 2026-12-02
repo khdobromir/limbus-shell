@@ -20,9 +20,11 @@ Implement one requested stage at a time. These are scope boundaries, not a reque
 
 Stages 01–04 established the frame and material system. Stage 05 passed 16 of 17 user checks, including handoff and normal restoration. Live theme switching was the remaining check. Stage 05.1 fixes the replacement launch default and has a separate [manual acceptance](README.md#manual-acceptance) for the active desktop.
 
+Stage 06 adds the left system dashboard, shared Quickshell device state, opt-in Open-Meteo weather and optional tray ownership. Wi-Fi authentication and Bluetooth pairing use available system tools. Internal brightness uses the Linux backlight class. The nested compositor verified reservation stability, drawer behavior and tray ownership on a private D-Bus. Active hardware and attended Omarchy handoff remain manual acceptance.
+
 ## Omarchy bar coverage
 
-The reference is Omarchy `4.6.0.r8716.g6501897`, its shipped `config/omarchy/shell.json`, and the widget manifests under `shell/plugins`. The shipped bar places the menu and workspaces at the left, the clock and information around the center, and the tray and device controls at the right. The active-window widget is available in its manifest. Media is supplied through the audio panel and the MPRIS service. Limbus places compact indicators in the primary bar and uses the existing inward sections for details.
+The installed reference for Stage 06 was Omarchy `4.6.0.r8798.gdbc2c90`, its shipped `config/omarchy/shell.json`, and the widget manifests under `shell/plugins`. The shipped bar places the menu and workspaces at the left, the clock and information around the center, and the tray and device controls at the right. The active-window widget is available in its manifest. Media is supplied through the audio panel and the MPRIS service. Limbus places compact indicators in the primary bar and uses the existing inward sections for details.
 
 | Function | Stage | Interface |
 | --- | --- | --- |
@@ -30,8 +32,8 @@ The reference is Omarchy `4.6.0.r8716.g6501897`, its shipped `config/omarchy/she
 | Workspaces and windows | 05, 05.1 | Quickshell Hyprland and Wayland toplevel models, with desktop entries for app icons. |
 | Clock and calendar | 06 | Qt date, time and locale APIs. |
 | World clock | 06 | Qt time-zone data and configurable cities. |
-| Weather | 06, 11 | Forecast and search by selected location through a documented provider. Omarchy's IP location endpoint and existing weather settings belong in its adapter if supported. |
-| System indicators | 06, 09, 11 | Generic event sources for recording, idle inhibition and device state where exposed. Notification state in 09. Omarchy toggles, remote session and security-policy status require verified adapter sources in 11. |
+| Weather | 06, 11 | Open-Meteo forecast for explicitly configured coordinates. Omarchy's IP location endpoint and existing weather settings belong in its adapter if supported. |
+| System indicators | 06, 09, 11 | Default microphone capture and device state are available. General screen recording and idle inhibition require a reliable state source. Notification state in 09. Omarchy toggles, remote session and security-policy status require verified adapter sources in 11. |
 | System tray | 06 | StatusNotifierItem and DBusMenu through Quickshell. |
 | Keyboard layout | 06 | Hyprland keyboard-layout events and compositor actions. |
 | AI agents | 11 | Omarchy agent/provider data and usage mechanisms are adapter integration. There is no common Linux API for their usage and balances. |

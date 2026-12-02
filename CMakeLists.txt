@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 26)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Qml Quick)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Qml Quick Network DBus)
 qt_standard_project_setup(REQUIRES 6.8)
 
 set(qml_import_root "${CMAKE_CURRENT_BINARY_DIR}/qml")
@@ -17,10 +17,11 @@ qt_add_qml_module(limbuscore
     PLUGIN_TARGET limbuscore
     OUTPUT_DIRECTORY "${qml_import_root}/Limbus/Core"
     SOURCES src/framegeometry.hpp src/framegeometry.cpp
+        src/weather.hpp src/weather.cpp src/sessiontools.hpp src/sessiontools.cpp
     QML_FILES src/FrameView.qml src/FrameSection.qml
 )
 target_include_directories(limbuscore PRIVATE src)
-target_link_libraries(limbuscore PRIVATE Qt6::Quick)
+target_link_libraries(limbuscore PRIVATE Qt6::Quick Qt6::Network Qt6::DBus)
 
 include(CTest)
 if(BUILD_TESTING)
@@ -31,6 +32,11 @@ if(BUILD_TESTING)
     target_link_libraries(geometry_test PRIVATE Qt6::Qml)
     add_dependencies(geometry_test limbuscore)
     add_test(NAME geometry-and-native-import COMMAND geometry_test "${qml_import_root}")
+    qt_add_executable(weather_test tests/weather_test.cpp src/weather.cpp)
+    set_target_properties(weather_test PROPERTIES QT_QML_MODULE_NO_IMPORT_SCAN TRUE)
+    target_include_directories(weather_test PRIVATE src)
+    target_link_libraries(weather_test PRIVATE Qt6::Qml Qt6::Network)
+    add_test(NAME weather-forecast-validation COMMAND weather_test)
     add_test(NAME omarchy-theme-reload COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/tests/theme_reload.sh"
         "${QUICKSHELL_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}")
     set_tests_properties(omarchy-theme-reload PROPERTIES TIMEOUT 20)
@@ -47,6 +53,18 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/VisualStyle.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/WorkspaceDrawer.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/WorkspaceStrip.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/AudioControls.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/CalendarPane.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/Dashboard.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/DashboardStrip.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/DrawerText.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/FrameButton.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/NetworkControls.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/PowerControls.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/SystemState.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/TrayIcon.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/VolumeControl.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/WeatherPane.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/adapters/HyprlandState.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/adapters/Standalone.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/adapters/OmarchyPalette.qml"

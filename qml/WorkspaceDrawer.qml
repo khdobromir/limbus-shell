@@ -78,7 +78,7 @@ Item {
             bottomMargin: 6
         }
         spacing: 6
-        visible: width >= 130 && height >= 55
+        visible: width >= 112 && height >= 55
 
         ColumnLayout {
             Layout.fillHeight: true

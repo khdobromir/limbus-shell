@@ -2,11 +2,66 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Hyprland
 import Quickshell.Wayland
 
 QtObject {
     id: state
+
+    required property bool interactive
+    property var keyboards: []
+    property string keyboardError: ""
+    property bool keyboardRefreshPending: false
+    readonly property var mainKeyboard: keyboards.find(keyboard => keyboard.main) ?? keyboards[0]
+
+    readonly property Process keyboardQuery: Process {
+        running: state.interactive
+        command: ["hyprctl", "-j", "devices"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const devices = JSON.parse(text);
+                    if (Array.isArray(devices.keyboards))
+                        state.keyboards = devices.keyboards;
+                } catch (error) {
+                    state.keyboardError = qsTr("Keyboard layouts unavailable.");
+                }
+            }
+        }
+        onExited: {
+            if (state.keyboardRefreshPending) {
+                state.keyboardRefreshPending = false;
+                Qt.callLater(state.refreshKeyboards);
+            }
+        }
+    }
+
+    readonly property Process keyboardSwitch: Process {
+        stdout: StdioCollector { id: switchResult }
+        onExited: (code, status) => {
+            state.keyboardError = code === 0 && switchResult.text.trim() === "ok"
+                ? "" : qsTr("Could not switch this keyboard layout.");
+            state.refreshKeyboards();
+        }
+    }
+
+    function refreshKeyboards(): void {
+        if (!interactive)
+            return;
+        if (keyboardQuery.running)
+            keyboardRefreshPending = true;
+        else
+            keyboardQuery.running = true;
+    }
+
+    function switchKeyboard(name: string, address: string): void {
+        if (!interactive || keyboardSwitch.running || !/^[a-zA-Z0-9_:.+-]+$/.test(name)
+            || !keyboards.some(keyboard => keyboard.name === name && keyboard.address === address))
+            return;
+        keyboardSwitch.command = ["hyprctl", "switchxkblayout", name, "next"];
+        keyboardSwitch.running = true;
+    }
 
     readonly property Toplevel waylandFocus: ToplevelManager.activeToplevel
     readonly property HyprlandToplevel focusedWindow: Hyprland.activeToplevel
@@ -22,6 +77,8 @@ QtObject {
         target: Hyprland
 
         function onRawEvent(event: HyprlandEvent): void {
+            if (["activelayout", "configreloaded"].includes(event.name))
+                Qt.callLater(state.refreshKeyboards);
             // These fields are snapshots in Quickshell, unlike titles and workspace membership.
             if (["openwindow", "changefloatingmode", "fullscreen"].includes(event.name))
                 Qt.callLater(state.refreshWindows);

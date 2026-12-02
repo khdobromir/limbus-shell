@@ -1,6 +1,6 @@
 # Limbus
 
-Limbus is a theme-independent desktop shell for Hyprland. A 40-logical-pixel primary bar on the left joins the 15-pixel top, right and bottom edges in one continuous frame. The left bar contains workspace navigation and the focused app indicator. Its workspace drawer opens inward over windows. Solid and Liquid Glass share the same geometry and can follow the active Omarchy palette. See the [architecture and baseline](ARCHITECTURE.md) and the [roadmap](ROADMAP.md).
+Limbus is a theme-independent desktop shell for Hyprland. A 40-logical-pixel primary bar on the left joins the 15-pixel top, right and bottom edges in one continuous frame. The left bar contains workspaces, the focused app, and system indicators. Its drawers open inward over windows. Solid and Liquid Glass share the same geometry and can follow the active Omarchy palette. See the [architecture and baseline](ARCHITECTURE.md) and the [roadmap](ROADMAP.md).
 
 ## Build and check
 
@@ -14,7 +14,7 @@ cmake --build --preset release
 ctest --preset release
 ```
 
-Use `debug` in all three commands for Debug. CTest uses Quickshell and Python 3 to check geometry, dynamic QML import, theme replacement, supervisor recovery with isolated fixtures, and `qmllint`.
+Use `debug` in all three commands for Debug. CTest uses Quickshell and Python 3 to check geometry, dynamic QML import, weather response validation, theme replacement, supervisor recovery with isolated fixtures, and `qmllint`.
 
 ## Run and stop
 
@@ -38,13 +38,16 @@ Prefix the launch command with any startup settings from the table.
 | `LIMBUS_MATERIAL` | `solid` (default) or `glass` |
 | `LIMBUS_PRIMARY_WIDTH` | 40 logical px for the left edge |
 | `LIMBUS_THICKNESS`, `LIMBUS_RADIUS` | 15 logical px on the other three edges and a 16 px inner corner radius |
-| `LIMBUS_DRAWER_DEPTH`, `LIMBUS_DRAWER_LENGTH` | Demo size references of 280 logical px inward and 360 px along the edge. Individual sections are sized relative to these values and constrained to the available space. |
+| `LIMBUS_DRAWER_DEPTH`, `LIMBUS_DRAWER_LENGTH` | Size references of 280 logical px inward and 360 px along the edge. Individual sections are sized relative to these values and constrained to the available space. |
 | `LIMBUS_EXPAND_MS`, `LIMBUS_COLLAPSE_MS` | 220 and 180 ms for full travel |
 | `LIMBUS_HOVER_MS`, `LIMBUS_LEAVE_MS` | 100 ms before expansion and 200 ms before collapse |
 | `LIMBUS_ANIMATIONS` | Set to `0` for immediate geometry changes after the hover delays |
 | `LIMBUS_GLASS_OPACITY` | 0.85, range 0.1–1 |
 | `LIMBUS_GLASS_OUTLINE_OPACITY` | 0.15, range 0–1. Use 0 to hide the outline. |
 | `LIMBUS_THEME` | Independent launch defaults to `standalone`. Replacement defaults to `omarchy` and follows the active `colors.toml`. |
+| `LIMBUS_CLOCK_FORMAT`, `LIMBUS_TIME_ZONES` | Locale default, `12` or `24`. Optional comma-separated IANA zones, such as `UTC,Asia/Tokyo`. |
+| `LIMBUS_WEATHER_LOCATION`, `LIMBUS_WEATHER_UNIT` | Optional latitude,longitude of a chosen location, for example `48.86,2.35`. Default Celsius. Set `F` for Fahrenheit. |
+| `LIMBUS_TRAY` | Defaults to `0` for independent development. Set `1` when Limbus should host the tray. Replacement enables it after Omarchy exits. |
 | `LIMBUS_BACKGROUND`, `LIMBUS_FOREGROUND`, `LIMBUS_ACCENT`, `LIMBUS_MUTED`, `LIMBUS_BORDER` | Standalone palette overrides in `#RRGGBB` form, also used for missing Omarchy colors. |
 
 Restart Limbus to change launch settings. On small outputs the frame fits the available space and the workspace list shows fewer items. The drawer needs enough space for its controls. In Omarchy mode, a palette with valid top-level `background` and `foreground` colors takes precedence and updates all outputs on file changes. Optional colors use the system value when available, then a valid environment override, then a default based on the active background. Omarchy's `muted` tints the primary text color to keep secondary text readable. Limbus keeps the last valid palette through missing or incomplete files and uses the standalone palette until the first valid load. Standalone mode requires only the normal Quickshell dependencies.
@@ -70,6 +73,25 @@ Remove the rule and reload to undo it. Restore the former global blur setting if
 - Click a window title to focus it, or click **×** for the application's normal close operation. **↗** selects the window for moving. Click an existing destination in the workspace list to move it without following it. **Cancel** clears the selection. Leaving the drawer also clears it once the drawer closes.
 - Hyprland exposes instantiated workspaces, including empty persistent ones. A non-persistent workspace may disappear once empty and inactive. Named workspaces appear alongside numbered ones. A visible special workspace supplies the window list while open and stays outside navigation and move destinations.
 
+## System dashboard
+
+Click the clock, weather or a device indicator to open its page in the left drawer. Hover reopens the last page. Scroll a page to see the rest of its controls. Small outputs can also scroll the indicator strip. The calendar follows the locale’s first day of the week. Click the month label to return to today.
+
+- **Weather** is opt-in. Choose approximate city coordinates in the launch settings. The free Open-Meteo endpoint is for non-commercial use and receives only the chosen coordinates plus ordinary request metadata. One asynchronous forecast refreshes every 45 minutes for all outputs. The drawer shows the last valid data and its age during an outage. [Open-Meteo API](https://open-meteo.com/en/docs) · [Terms and privacy](https://open-meteo.com/en/terms)
+- **Audio** shows the PipeWire defaults, device choices and up to 12 playback streams. Scroll the compact output indicator to adjust volume. Its highlight reflects an active capture link from the default, unmuted input.
+- **Network and Bluetooth** use NetworkManager and BlueZ. Limbus can connect saved or open Wi-Fi networks and paired Bluetooth devices. Use the settings buttons for credentials or pairing. They open `nm-connection-editor` or a terminal with `nmtui`, and `blueman-manager` or a terminal with `bluetoothctl --agent KeyboardDisplay`. In Bluetooth CLI mode, use `scan on`, `pair <address>` and `scan off` or exit the terminal when finished.
+- **Display and power** show the output name and logical size, internal backlight through optional `brightnessctl`, and UPower battery data. Brightness reads again when the display page opens and after an adjustment. Power profiles appear while their service is available. Logind restart and shutdown appear only when permitted without an authentication prompt, and require confirmation. Use the independently managed desktop session for lock and suspend.
+- **Tray and keyboard** show the first active item when space permits, with the full tray in a drawer. Right-click a tray item for its menu, or middle-click or scroll when the item supports those actions. Click an individual keyboard layout in its page to cycle that keyboard. Use `hyprctl -j devices` to compare each keyboard’s active keymap.
+
+To check weather with a public test location, run the following command and open the weather indicator. Check the current reading and four daily forecasts, then use Refresh.
+
+```sh
+LIMBUS_WEATHER_LOCATION=48.86,2.35 LIMBUS_TIME_ZONES=UTC,Asia/Tokyo \
+  QML_IMPORT_PATH="$PWD/build/release/qml" quickshell -n -p "$PWD/qml/shell.qml"
+```
+
+With a disposable sink or a harmless adjustment, compare `wpctl get-volume @DEFAULT_AUDIO_SINK@` before and after the slider or scroll. Check the documented device pages using `nmcli device status`, `bluetoothctl devices Paired`, `brightnessctl -c backlight -m` and `upower -d` where installed. Use `busctl --user status org.kde.StatusNotifierWatcher` to identify the tray owner before and after an attended handoff. Verify restart and shutdown by opening and cancelling the confirmation.
+
 ## Temporarily replace Omarchy Shell
 
 From an independent terminal inside the unlocked Hyprland session, build Limbus and stop any independent Limbus instance. Run the replacement supervisor with Python 3 available.
@@ -78,7 +100,7 @@ From an independent terminal inside the unlocked Hyprland session, build Limbus 
 scripts/replace-omarchy
 ```
 
-The supervisor checks the Hyprland instance and Wayland display, starts Limbus with hidden surfaces to validate the configuration and imports, and records the original state in `$XDG_RUNTIME_DIR`. It accepts the inspected Omarchy launcher shipped with Omarchy `4.6.0.r8716.g6501897` and verifies the running shell belongs to it. Registry candidates and launchers must belong to both the selected Wayland display and the Hyprland session. An unknown launcher, ambiguous process state, or an active or pending lock stops the handoff. Once Omarchy has exited, the supervisor checks that Limbus stays up and that each output has its visual layer and expected edge reservations.
+The supervisor checks the Hyprland instance and Wayland display, starts Limbus with hidden surfaces to validate the configuration and imports, and records the original state in `$XDG_RUNTIME_DIR`. It accepts the inspected Omarchy launcher shipped with Omarchy `4.6.0.r8716.g6501897` and verifies the running shell belongs to it. Registry candidates and launchers must belong to both the selected Wayland display and the Hyprland session. An unknown launcher, ambiguous process state, or an active or pending lock stops the handoff. Once Omarchy has exited, the supervisor checks that Limbus stays up and that each output has its visual layer and expected edge reservations. Hidden preflight leaves system widgets and tray ownership disabled. The live instance enables the tray after the previous shell exits.
 
 Press Ctrl+C from the supervisor's terminal to exit and restore Omarchy. A clean Limbus exit, unexpected exit, SIGTERM, SIGHUP, or startup failure also triggers restoration. If Omarchy was originally running, recovery clears the record only after the session's Omarchy instance confirms `shell desktopReady`, including when it is already registered. Otherwise the record remains available for another recovery attempt. If Omarchy was already stopped, it stays stopped.
 
@@ -113,15 +135,15 @@ hyprctl eval 'if limbus_appearance_preview then hl.config(limbus_appearance_prev
 ### Manual acceptance
 
 1. With two tiled windows open, capture `hyprctl -j monitors` and `hyprctl -j clients`. Launch Limbus and check the flush frame, continuous corners, and the 40 px left bar with three 15 px edges. On an otherwise unreserved output, `reserved` reads `[40,15,15,15]` in left, top, right, bottom order. With an existing bar, compare against the pre-launch baseline. Restart with `LIMBUS_PRIMARY_WIDTH=48` to check the left edge independently.
-2. Hover the vertical workspace strip and the four remaining markers. Move right into the workspace drawer and onto a curved shoulder. Leave, then return while it is closing. The same section should resume opening without a jump. Check that text and controls stay within the flat part of the expanding contour.
-3. Move between the two top markers and then to a different edge. The old section should retreat as the new one opens. Sweep across the markers without pausing, then stop on one and check that only the final section stays open.
+2. Hover the workspace and system indicator strips. Move right into the workspace drawer and onto a curved shoulder. Leave, then return while it is closing. The same section should resume opening without a jump. Check that text and controls stay within the flat part of the expanding contour.
+3. Move between the workspace and dashboard activation bands. The old section should retreat as the new one opens. Sweep across both bands without pausing, then stop on one and check that only the final section stays open.
 4. Compare reservation and tiled window geometry before, during and after a transition. Click a window in the transparent center and in the area an expanded section has just vacated. Check that the application keeps keyboard focus during hover. Enter true fullscreen to check stacking. Stop Limbus and verify that the pre-launch reservation returns.
 5. Repeat with `LIMBUS_MATERIAL=glass`. With the optional rule, open a section over a patterned window and check that the exposed center stays clear.
 6. Follow [Omarchy theme switching](#omarchy-theme-switching) in an independent launch and during an attended replacement.
 7. With two disposable windows and two existing workspaces, switch by clicking, scrolling and using a compositor shortcut. Focus one window from the list, move it with **↗**, then close it with **×** in the destination. Compare `hyprctl -j activeworkspace` and `hyprctl -j clients`. Verify the frame remains on the empty workspace. With two outputs, switch each independently and confirm title changes follow focus.
 8. For explicit replacement acceptance, run `scripts/replace-omarchy` from an independent terminal. Compare `hyprctl -j layers` and `hyprctl -j monitors` with the initial state. Press Ctrl+C and confirm the Omarchy bar is back and `omarchy-shell shell desktopReady` returns `true`.
 
-Each marker indicates a permanent activation band. Each expanding or collapsing section contributes up to 16 rectangles to the input mask, including its curved shoulders. Pointer input can extend slightly beyond the visible curve at the band boundaries. Decorative stretches of the frame pass input through. The compositor owns blur and fullscreen stacking.
+Each indicator group sits in a permanent activation band. Each expanding or collapsing section contributes up to 16 rectangles to the input mask, including its curved shoulders. Pointer input can extend slightly beyond the visible curve at the band boundaries. Decorative stretches of the frame pass input through. The compositor owns blur and fullscreen stacking.
 
 On Hyprland 0.57.2 with `input.follow_mouse = 0`, crossing from Limbus into an unfocused window can leave pointer focus on the layer. The section may stay open until the compositor sends another pointer event. Mode 2 delivers pointer transitions while keeping keyboard focus separate. See the [Hyprland focus options](https://wiki.hypr.land/0.57.0/configuring/core/config-options/#follow-mouse).
 

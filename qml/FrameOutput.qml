@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls.Basic as Basic
 import QtQml.Models
 import Quickshell
 import Quickshell.Hyprland
@@ -17,6 +16,9 @@ Scope {
     required property VisualStyle visualStyle
     required property HyprlandState desktop
     required property bool mapSurfaces
+    required property SystemState system
+
+    property string dashboardPage: "calendar"
 
     // Same order as Hyprland's monitor reservation array.
     readonly property list<int> reservation: [
@@ -36,59 +38,6 @@ Scope {
     component OutputReservation: Reservation {
         screen: output.screen
         visible: output.mapSurfaces && thickness > 0
-    }
-
-    component DemoSection: FrameSection {
-        id: demo
-
-        required property string label
-
-        content: Item {
-            Column {
-                id: preview
-
-                anchors.centerIn: parent
-                spacing: output.visualStyle.spacing
-                visible: parent.width >= implicitWidth + spacing && parent.height >= implicitHeight + spacing
-
-                Text {
-                    anchors.horizontalCenter: preview.horizontalCenter
-                    text: demo.label
-                    textFormat: Text.PlainText
-                    font: output.visualStyle.textFont
-                    color: output.visualStyle.foreground
-                }
-
-                Text {
-                    anchors.horizontalCenter: preview.horizontalCenter
-                    text: output.visualStyle.glass ? qsTr("Liquid Glass") : qsTr("Solid")
-                    textFormat: Text.PlainText
-                    font: output.visualStyle.textFont
-                    color: output.visualStyle.muted
-                }
-
-                Basic.Button {
-                    id: selection
-
-                    anchors.horizontalCenter: preview.horizontalCenter
-                    text: qsTr("Select")
-                    font: output.visualStyle.textFont
-                    checkable: true
-                    hoverEnabled: true
-                    padding: output.visualStyle.spacing
-                    palette.buttonText: output.visualStyle.foreground
-                    palette.brightText: output.visualStyle.foreground
-
-                    background: Rectangle {
-                        radius: output.visualStyle.componentRadius
-                        color: selection.checked ? output.visualStyle.selected
-                            : selection.hovered ? output.visualStyle.hover : output.visualStyle.surface
-                        border.color: selection.checked || selection.hovered
-                            ? output.visualStyle.accent : output.visualStyle.border
-                    }
-                }
-            }
-        }
     }
 
     OutputReservation { edge: Qt.LeftEdge; thickness: output.reservation[0] }
@@ -145,9 +94,9 @@ Scope {
                 FrameSection {
                     sectionId: "workspaces"
                     loadOnExpand: true
-                    geometry: ({ edge: FrameGeometry.Left, position: 0.42, shoulderFraction: 1 / 10,
+                    geometry: ({ edge: FrameGeometry.Left, position: 0.34, shoulderFraction: 1 / 10,
                         activationLength: 216,
-                        length: Math.round(Math.min(output.outputSize.height * 0.26, output.settings.drawerLength)),
+                        length: Math.round(Math.min(output.outputSize.height * 0.23, output.settings.drawerLength)),
                         depth: output.settings.drawerDepth })
 
                     collapsedContent: WorkspaceStrip {
@@ -167,31 +116,47 @@ Scope {
                         primaryWidth: output.reservation[0]
                     }
                 },
-                DemoSection {
-                    sectionId: "top-left"
-                    label: qsTr("Top left")
-                    geometry: ({ edge: FrameGeometry.Top, position: 0.34,
-                        length: output.settings.drawerLength, depth: output.settings.drawerDepth })
-                },
-                DemoSection {
-                    sectionId: "top-right"
-                    label: qsTr("Top right")
-                    geometry: ({ edge: FrameGeometry.Top, position: 0.65,
-                        length: output.settings.drawerLength, depth: output.settings.drawerDepth })
-                },
-                DemoSection {
-                    sectionId: "right"
-                    label: qsTr("Right")
-                    geometry: ({ edge: FrameGeometry.Right,
-                        length: Math.round(output.settings.drawerLength * 0.8),
-                        depth: Math.round(output.settings.drawerDepth * 0.8) })
-                },
-                DemoSection {
-                    sectionId: "bottom"
-                    label: qsTr("Bottom")
-                    geometry: ({ edge: FrameGeometry.Bottom, position: 0.56,
-                        length: output.settings.drawerLength,
-                        depth: Math.round(output.settings.drawerDepth * 0.55) })
+                FrameSection {
+                    id: dashboardSection
+
+                    sectionId: "dashboard"
+                    loadOnExpand: true
+                    geometry: ({ edge: FrameGeometry.Left, position: 0.60, shoulderFraction: 0.05,
+                        activationLength: 360,
+                        length: Math.round(Math.min(output.outputSize.height * 0.34, output.settings.drawerLength)),
+                        depth: output.settings.drawerDepth })
+
+                    collapsedContent: Component {
+                        Loader {
+                            active: output.system !== null
+                            sourceComponent: DashboardStrip {
+                                system: output.system
+                                desktop: output.desktop
+                                visualStyle: output.visualStyle
+                                onSelected: page => {
+                                    output.dashboardPage = page;
+                                    view.setTarget(view.sections.indexOf(dashboardSection));
+                                }
+                            }
+                        }
+                    }
+
+                    content: Item {
+                        Dashboard {
+                            anchors {
+                                fill: parent
+                                leftMargin: output.reservation[0]
+                            }
+                            system: output.system
+                            desktop: output.desktop
+                            visualStyle: output.visualStyle
+                            page: output.dashboardPage
+                            screenName: output.screen?.name ?? ""
+                            screenDescription: output.monitor?.lastIpcObject.description ?? ""
+                            internalScreen: /^(eDP|LVDS|DSI)-/.test(screenName)
+                            screenSize: output.outputSize
+                        }
+                    }
                 }
             ]
         }
