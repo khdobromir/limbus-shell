@@ -244,14 +244,13 @@ def replace(args, session, journal):
         if not (imports / "Limbus/Core/liblimbuscore.so").is_file():
             raise RuntimeError(f"Build the {args.build} preset first.")
         env = dict(os.environ, QML_IMPORT_PATH=str(imports), QT_QPA_PLATFORM="wayland",
-                   QS_DISABLE_CRASH_HANDLER="1", QS_DISABLE_FILE_WATCHER="1")
-        env.setdefault("LIMBUS_THEME", "omarchy")
+                   QS_DISABLE_CRASH_HANDLER="1", QS_DISABLE_FILE_WATCHER="1", LIMBUS_REPLACING="1")
         command = ("quickshell", "-n", "-p", str(CONFIG))
         if (any(entry["config_path"] == str(CONFIG) for entry in entries())
                 or any(item["namespace"] in ("limbus-solid", "limbus-glass", "limbus-reservation")
                        for levels in layers().values() for level in levels.values() for item in level)):
             raise RuntimeError("Stop the existing Limbus development instance first.")
-        child = subprocess.Popen(command, env=dict(env, LIMBUS_PREFLIGHT="1", LIMBUS_TRAY="0"), start_new_session=True)
+        child = subprocess.Popen(command, env=dict(env, LIMBUS_PREFLIGHT="1"), start_new_session=True)
         preflight, outputs = wait_for(preflight_ready, 8, "Hidden Limbus preflight did not become ready.")
         run("quickshell", "kill", "-i", preflight["id"], timeout=8)
         if child.wait(timeout=8) != 0:
@@ -296,7 +295,6 @@ def replace(args, session, journal):
             raise InterruptedError(f"Interrupted by signal {interrupted}.")
 
         env.pop("LIMBUS_PREFLIGHT", None)
-        env.update(LIMBUS_TRAY="1", LIMBUS_REPLACING="1")
         child = subprocess.Popen(command, env=env, start_new_session=True)
         state["limbus"] = wait_for(registered, 8, "Limbus did not register.")
         save()

@@ -20,6 +20,7 @@ FocusScope {
     signal dismissed()
     signal dashboardRequested(string page)
     signal mediaRequested()
+    signal settingsRequested()
 
     readonly property bool commandMode: catalog.isCommand(query.text)
     readonly property var applications: catalog.applications.map(application => ({
@@ -175,7 +176,7 @@ FocusScope {
             Repeater {
                 model: [
                     { title: qsTr("Dashboard"), page: "audio" },
-                    { title: qsTr("Settings"), page: "network" },
+                    { title: qsTr("Network"), page: "network" },
                     { title: qsTr("Power"), page: "power" }
                 ]
 
@@ -187,6 +188,14 @@ FocusScope {
                     text: modelData.title
                     onClicked: launcher.dashboardRequested(modelData.page)
                 }
+            }
+
+            FrameButton {
+                visualStyle: launcher.visualStyle
+                compact: true
+                width: implicitWidth + 6
+                text: qsTr("Settings")
+                onClicked: launcher.settingsRequested()
             }
 
             FrameButton {

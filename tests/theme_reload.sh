@@ -5,6 +5,8 @@ fixture=$(mktemp -d)
 trap 'if [[ -n ${shell_pid:-} ]]; then kill "$shell_pid" 2>/dev/null || true; wait "$shell_pid" || true; fi; rm -rf "$fixture"' EXIT
 export HOME=$fixture
 export XDG_RUNTIME_DIR="$fixture/run"
+export XDG_CONFIG_HOME="$fixture/settings"
+export QML_IMPORT_PATH="$3"
 export QT_QPA_PLATFORM=offscreen
 unset DISPLAY WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE DBUS_SESSION_BUS_ADDRESS
 export QS_DISABLE_CRASH_HANDLER=1

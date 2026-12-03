@@ -62,8 +62,9 @@ ColumnLayout {
             visualStyle: center.visualStyle
             text: center.notices?.dnd ? qsTr("DND on") : qsTr("DND off")
             description: qsTr("Do Not Disturb")
+            enabled: center.notices?.available === true && !center.notices.settings.busy
             checked: center.notices?.dnd ?? false
-            onClicked: center.notices.dnd = !center.notices.dnd
+            onClicked: center.notices.setDnd(!center.notices.dnd)
         }
 
         FrameButton {

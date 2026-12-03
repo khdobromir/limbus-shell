@@ -6,6 +6,8 @@ import Quickshell.Services.Mpris
 QtObject {
     id: media
 
+    required property bool preferPlaying
+
     readonly property list<MprisPlayer> players: Mpris.players.values.slice()
         .sort((left, right) => left.dbusName.localeCompare(right.dbusName))
     readonly property list<MprisPlayer> playing: players.filter(player => player.isPlaying)
@@ -16,14 +18,16 @@ QtObject {
 
     onPlayersChanged: Qt.callLater(reconcile)
     onPlayingChanged: Qt.callLater(reconcile)
+    onPreferPlayingChanged: Qt.callLater(reconcile)
     Component.onCompleted: reconcile()
 
     function reconcile(): void {
         if (pinnedPlayer && !players.includes(pinnedPlayer))
             pinnedPlayer = null;
-        if (playing.includes(automaticPlayer))
+        if (players.includes(automaticPlayer) && (!preferPlaying || playing.includes(automaticPlayer)))
             return;
-        automaticPlayer = playing[0] ?? (players.includes(automaticPlayer) ? automaticPlayer : players[0] ?? null);
+        automaticPlayer = (preferPlaying ? playing[0] : null)
+            ?? (players.includes(automaticPlayer) ? automaticPlayer : players[0] ?? null);
     }
 
     function select(target: MprisPlayer): void {

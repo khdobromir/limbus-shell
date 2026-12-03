@@ -36,6 +36,22 @@ Item {
         && (hoveredIndex === -1 || hoveredIndex === temporaryIndex || !sections[hoveredIndex].hoverOpens)
         && (targetIndex === -1 || temporaryIndex !== -1)
 
+    onExpandDurationChanged: {
+        if (targetIndex !== -1) {
+            const section = sections[targetIndex];
+            if (section.motion.running)
+                section.setReveal(section.motion.to, expandDuration);
+        }
+    }
+
+    onCollapseDurationChanged: {
+        for (let index = 0; index < sections.length; ++index) {
+            const section = sections[index];
+            if (index !== targetIndex && section.motion.running)
+                section.setReveal(0, collapseDuration);
+        }
+    }
+
     function openSection(section: FrameSection): bool {
         const index = sections.indexOf(section);
         if (index < 0 || metrics.contentBounds(index, 1).width <= 0
@@ -179,6 +195,7 @@ Item {
                     (sectionItem.modelData.progress / sectionItem.modelData.contentReveal - 0.2) / 0.8))
                 visible: opacity > 0 && width > 0 && height > 0
                 enabled: visible && sectionItem.modelData.contentInteractive
+                    && (frame.explicitIndex === -1 || frame.explicitIndex === sectionItem.index)
                 active: !sectionItem.modelData.loadOnExpand || (width > 0 && height > 0
                     && sectionItem.modelData.progress > 0)
                 sourceComponent: sectionItem.modelData.content

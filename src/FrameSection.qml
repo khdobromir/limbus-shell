@@ -13,13 +13,15 @@ QtObject {
     property bool contentInteractive: true
     property real contentReveal: 1
     property real progress: 0
+    property int fullDuration: 0
 
     objectName: sectionId
 
     function setReveal(target: real, duration: int): void {
-        if (motion.running && motion.to === target)
+        if (motion.running && motion.to === target && duration === fullDuration)
             return;
         motion.stop();
+        fullDuration = duration;
         const remaining = Math.abs(target - progress);
         if (duration === 0 || remaining === 0) {
             progress = target;

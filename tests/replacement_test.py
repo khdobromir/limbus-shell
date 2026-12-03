@@ -99,11 +99,10 @@ class ReplacementTest(unittest.TestCase):
         return "ok"
 
     def spawn(self, _command, *, env, start_new_session):
-        self.launches.append(env["LIMBUS_THEME"])
+        self.launches.append(env.get("LIMBUS_THEME"))
         self.assertTrue(start_new_session)
         preflight = env.get("LIMBUS_PREFLIGHT") == "1"
-        self.assertEqual(env.get("LIMBUS_TRAY"), "0" if preflight else "1")
-        self.assertEqual(env.get("LIMBUS_REPLACING"), None if preflight else "1")
+        self.assertEqual(env.get("LIMBUS_REPLACING"), "1")
         entry = self.entry(300003, "preflight" if preflight else "limbus", supervisor.CONFIG)
         status = 7 if not preflight and self.failed_start else None
         if status is None:
@@ -143,7 +142,7 @@ class ReplacementTest(unittest.TestCase):
         self.failed_start = True
         with self.assertRaisesRegex(RuntimeError, "exited during startup"):
             self.replacement()
-        self.assertEqual(self.launches, ["omarchy", "omarchy"])
+        self.assertEqual(self.launches, [None, None])
         self.assertEqual(self.kills, ["preflight", "original"])
         self.assertEqual(self.starts, 1)
         self.assert_restored()

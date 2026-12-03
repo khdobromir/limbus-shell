@@ -26,7 +26,8 @@ Column {
 
     DrawerText {
         visualStyle: pane.visualStyle
-        text: !pane.weather.configured ? qsTr("Choose a location in the startup settings to see a forecast.")
+        text: !pane.system.weatherSettings.enabled ? qsTr("Weather is disabled in Settings.")
+            : !pane.weather.configured ? qsTr("Choose a location in Settings to see a forecast.")
             : pane.weather.failed ? qsTr("Weather unavailable. Showing the last forecast if available.")
             : pane.weather.busy ? qsTr("Updating…") : ""
         visible: text !== ""

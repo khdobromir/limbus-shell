@@ -9,7 +9,8 @@ import "../qml"
 ShellRoot {
     SessionTools { id: sessionTools }
 
-    NotificationState { id: notices; tools: sessionTools }
+    Configuration { id: config }
+    NotificationState { id: notices; tools: sessionTools; settings: config }
 
     IpcHandler {
         target: "test"
@@ -25,6 +26,7 @@ ShellRoot {
             });
         }
 
+        function interact(value: bool): void { notices.entries[0].interacting = value; }
         function dismiss(): void { notices.entries[0]?.live?.dismiss(); }
         function invoke(): void { notices.entries[0]?.live?.actions[0]?.invoke(); }
         function clear(): void { notices.clear(); }

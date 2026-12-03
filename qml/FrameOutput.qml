@@ -12,7 +12,7 @@ Scope {
     id: output
 
     required property ShellScreen screen
-    required property Standalone settings
+    required property Configuration settings
     required property VisualStyle visualStyle
     required property HyprlandState desktop
     required property bool mapSurfaces
@@ -22,11 +22,28 @@ Scope {
     required property bool notificationsEnabled
     required property LauncherCatalog catalog
 
-    readonly property bool launcherOpen: view.explicitIndex === view.sections.indexOf(launcherSection)
-        && view.explicitIndex !== -1
-    readonly property rect launcherBounds: view.metrics.contentBounds(view.sections.indexOf(launcherSection), 1)
-    readonly property bool launcherFits: mapSurfaces && launcherBounds.width >= 160 && launcherBounds.height >= 115
-    property string launcherPreviousWindow: ""
+    readonly property var frameSettings: settings.effective.frame
+    readonly property var motion: settings.effective.motion
+    readonly property var osdPolicy: settings.effective.osd
+    readonly property var bar: settings.effective.bar
+    readonly property int expandDuration: motion.enabled ? motion.expandMs : 0
+    readonly property int collapseDuration: motion.enabled ? motion.collapseMs : 0
+    readonly property bool topOpen: view.explicitIndex >= 0
+        && view.explicitIndex === view.sections.indexOf(launcherSection)
+    readonly property bool launcherOpen: topOpen && !settingsMode
+    readonly property bool settingsOpen: topOpen && settingsMode
+    readonly property rect topBounds: view.metrics.contentBounds(view.sections.indexOf(launcherSection), 1)
+    readonly property bool topFits: mapSurfaces && topBounds.width >= (settingsMode ? 188 : 160)
+        && topBounds.height - reservation[1] >= (settingsMode ? 102 : 100)
+    readonly property int primaryWidth: Math.min(frameSettings.primaryWidth, Math.floor(outputSize.width / 4))
+    readonly property int edgeThickness: Math.min(frameSettings.edgeThickness,
+        Math.floor(Math.min(outputSize.width, outputSize.height) / 8))
+    // The top drawer's inward reach is constrained by its clearance from the two corners.
+    readonly property int settingsLength: Math.round(Math.min(680, Math.max(220,
+        (outputSize.width - primaryWidth - edgeThickness) * 0.50)))
+    property bool settingsMode: false
+    property string previousWindow: ""
+    property DashboardStrip indicatorStrip
     property Item activeTrayMenu
     property NotificationEntry toast
     property bool toastContent: false
@@ -34,7 +51,7 @@ Scope {
     property real toastReveal: 1
     property real osdReveal: 1
     property real notificationLength: toastContent ? Math.min(outputSize.height * 0.28, 168)
-        : Math.min(outputSize.height * 0.36, settings.drawerLength)
+        : Math.min(outputSize.height * 0.36, frameSettings.drawerLength)
     property string osdKind: ""
     property real osdLevel: 0
     property bool osdMuted: false
@@ -44,15 +61,16 @@ Scope {
         && view.hoveredIndex === notificationsIndex && notificationsIndex >= 0
     readonly property bool presentationBlocked: view.explicitIndex !== -1 || activeTrayMenu !== null || toastHovered
     signal launcherRequested()
+    signal settingsRequested()
 
     Behavior on notificationLength {
-        enabled: notificationsSection.progress > 0 && output.settings.expandDuration > 0
-        NumberAnimation { duration: output.settings.expandDuration; easing.type: Easing.InOutSine }
+        enabled: notificationsSection.progress > 0 && output.expandDuration > 0
+        NumberAnimation { duration: output.expandDuration; easing.type: Easing.InOutSine }
     }
 
     function trayMenuChanged(icon: Item, visible: bool): void {
         if (visible) {
-            closeLauncher();
+            closeTopSection();
             clearPresentation();
             activeTrayMenu = icon;
         } else if (activeTrayMenu === icon) {
@@ -60,18 +78,19 @@ Scope {
         }
     }
 
-    onLauncherFitsChanged: {
-        if (!launcherFits)
-            closeLauncher();
+    onTopFitsChanged: {
+        if (!topFits)
+            closeTopSection();
     }
 
-    function openLauncher(): bool {
-        launcherPreviousWindow = desktop.focusedWindow?.address ?? "";
-        return launcherFits && view.openSection(launcherSection);
+    function openTopSection(showSettings: bool): bool {
+        settingsMode = showSettings;
+        previousWindow = desktop.focusedWindow?.address ?? "";
+        return topFits && view.openSection(launcherSection);
     }
 
-    function closeLauncher(): bool {
-        if (!launcherOpen)
+    function closeTopSection(): bool {
+        if (!topOpen)
             return false;
         view.closeSection();
         return true;
@@ -83,6 +102,20 @@ Scope {
     }
 
     property string dashboardPage: "calendar"
+
+    function selectWidget(kind: string): void {
+        if (kind === "media") {
+            toggleMedia();
+        } else if (kind === "notifications") {
+            toggleNotifications();
+        } else {
+            dashboardPage = kind === "clock" ? "calendar" : kind === "brightness" ? "display"
+                : kind === "battery" ? "power" : kind;
+            if (view.explicitIndex !== -1)
+                view.closeSection();
+            view.setTarget(view.sections.indexOf(dashboardSection));
+        }
+    }
 
     function toggleMedia(): void {
         if (view.explicitIndex === mediaIndex)
@@ -130,7 +163,7 @@ Scope {
     function clearPresentation(): void { view.closeTemporary(); }
 
     function clearOsd(kind: string): void {
-        if (view.temporaryIndex === mediaIndex && osdKind === kind)
+        if (view.temporaryIndex === mediaIndex && (osdKind === kind || (kind === "volume" && osdKind === "mute")))
             clearPresentation();
     }
 
@@ -141,15 +174,22 @@ Scope {
             toastTimer.restart();
     }
 
+    Binding {
+        target: output.toast
+        property: "interacting"
+        value: true
+        when: output.toast !== null && output.toastHovered
+    }
+
     Timer {
         id: toastTimer
-        interval: 5000
+        interval: output.notices?.policy?.bannerMs ?? 5000
         onTriggered: output.clearPresentation()
     }
 
     Timer {
         id: osdTimer
-        interval: output.settings.osdDuration
+        interval: output.osdPolicy.durationMs
         onTriggered: output.clearPresentation()
     }
 
@@ -163,10 +203,15 @@ Scope {
 
     Connections {
         target: output.notices
-        function onDndChanged(): void {
-            if (output.notices.dnd && view.temporaryIndex === output.notificationsIndex)
+        function onPolicyChanged(): void {
+            if (view.temporaryIndex === output.notificationsIndex && !output.notices.allowsBanner(output.toast))
                 output.clearPresentation();
         }
+    }
+
+    onOsdPolicyChanged: {
+        if (view.temporaryIndex === mediaIndex && (!osdPolicy.enabled || !osdPolicy[osdKind]))
+            clearPresentation();
     }
 
     // Same order as Hyprland's monitor reservation array.
@@ -184,17 +229,17 @@ Scope {
         && (desktop.focusedWindow.workspace === activeWorkspace || desktop.focusedWindow.workspace === specialWorkspace)
         ? desktop.focusedWindow : null
 
-    onActiveWorkspaceChanged: closeLauncher()
-    onSpecialWorkspaceChanged: closeLauncher()
+    onActiveWorkspaceChanged: closeTopSection()
+    onSpecialWorkspaceChanged: closeTopSection()
 
     Connections {
         target: output.desktop
 
-        function onWorkspaceActivating(): void { output.closeLauncher(); }
+        function onWorkspaceActivating(): void { output.closeTopSection(); }
         function onFocusedWindowChanged(): void {
             const address = output.desktop.focusedWindow?.address;
-            if (address && address !== output.launcherPreviousWindow)
-                output.closeLauncher();
+            if (address && address !== output.previousWindow)
+                output.closeTopSection();
         }
     }
 
@@ -216,17 +261,17 @@ Scope {
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
         layer: WlrLayer.Top
-        keyboardFocus: output.launcherOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-        onWindowDestroyed: output.closeLauncher()
+        keyboardFocus: output.topOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        onWindowDestroyed: output.closeTopSection()
         namespace: output.visualStyle.glass ? "limbus-glass" : "limbus-solid"
 
         anchors { top: true; right: true; bottom: true; left: true }
         mask: Region { id: inputMask }
 
         HyprlandFocusGrab {
-            active: output.launcherOpen
+            active: output.topOpen
             windows: [surface]
-            onCleared: output.closeLauncher()
+            onCleared: output.closeTopSection()
         }
 
         Instantiator {
@@ -250,13 +295,13 @@ Scope {
 
             anchors.fill: parent
             outputSize: output.outputSize
-            thickness: output.settings.thickness
-            primaryWidth: output.settings.primaryWidth
-            radius: output.settings.radius
-            expandDuration: output.settings.expandDuration
-            collapseDuration: output.settings.collapseDuration
-            activationDelay: output.settings.activationDelay
-            collapseDelay: output.settings.collapseDelay
+            thickness: output.edgeThickness
+            primaryWidth: output.primaryWidth
+            radius: output.frameSettings.radius
+            expandDuration: output.expandDuration
+            collapseDuration: output.collapseDuration
+            activationDelay: output.motion.hoverMs
+            collapseDelay: output.motion.leaveMs
             fill: output.visualStyle.fill
             accent: output.visualStyle.accent
             muted: output.visualStyle.muted
@@ -286,6 +331,7 @@ Scope {
                     collapsedContent: FrameButton {
                         visualStyle: output.visualStyle
                         compact: true
+                        focusPolicy: Qt.NoFocus
                         glyph: "menu"
                         description: qsTr("Applications and windows")
                         onClicked: output.launcherRequested()
@@ -294,17 +340,17 @@ Scope {
                 FrameSection {
                     sectionId: "workspaces"
                     loadOnExpand: true
-                    geometry: ({ edge: FrameGeometry.Left, position: 0.22, shoulderFraction: 0.06,
-                        activationLength: 168,
-                        length: Math.round(Math.min(output.outputSize.height * 0.24, output.settings.drawerLength)),
-                        depth: output.settings.drawerDepth })
+                    geometry: ({ edge: FrameGeometry.Left, position: 0.23, shoulderFraction: 0.06,
+                        activationLength: output.bar.workspaceSlots * 28, independentActivation: true,
+                        length: Math.round(Math.min(output.outputSize.height * 0.24, output.frameSettings.drawerLength)),
+                        depth: output.frameSettings.drawerDepth })
 
                     collapsedContent: WorkspaceStrip {
                         desktop: output.desktop
                         visualStyle: output.visualStyle
                         workspaces: output.workspaces
                         activeWorkspace: output.activeWorkspace
-                        focusedWindow: output.focusedWindow
+                        focusedWindow: output.bar.focusedWindow ? output.focusedWindow : null
                     }
 
                     content: WorkspaceDrawer {
@@ -321,29 +367,27 @@ Scope {
 
                     sectionId: "dashboard"
                     loadOnExpand: true
-                    geometry: ({ edge: FrameGeometry.Left, position: 0.58, shoulderFraction: 0.045,
-                        activationLength: 416, independentActivation: true,
-                        length: Math.round(Math.min(output.outputSize.height * 0.29, output.settings.drawerLength)),
-                        depth: output.settings.drawerDepth })
+                    geometry: ({ edge: FrameGeometry.Left, position: 0.60, shoulderFraction: 0.045,
+                        activationLength: output.outputSize.height, independentActivation: true,
+                        length: Math.round(Math.min(output.outputSize.height * 0.29, output.frameSettings.drawerLength)),
+                        depth: output.frameSettings.drawerDepth })
 
                     collapsedContent: Component {
                         Loader {
+                            id: stripLoader
+
                             active: output.system !== null
+                            onItemChanged: output.indicatorStrip = item as DashboardStrip
                             sourceComponent: DashboardStrip {
                                 system: output.system
                                 media: output.media
                                 desktop: output.desktop
                                 notices: output.notices
                                 visualStyle: output.visualStyle
-                                onMediaRequested: output.toggleMedia()
-                                onNotificationsRequested: output.toggleNotifications()
+                                bar: output.bar
+                                onOverflowRequested: output.openDashboard("indicators")
+                                onSelected: kind => output.selectWidget(kind)
                                 onTrayMenuChanged: (icon, visible) => output.trayMenuChanged(icon, visible)
-                                onSelected: page => {
-                                    output.dashboardPage = page;
-                                    if (view.explicitIndex !== -1)
-                                        view.closeSection();
-                                    view.setTarget(view.sections.indexOf(dashboardSection));
-                                }
                             }
                         }
                     }
@@ -358,6 +402,10 @@ Scope {
                             desktop: output.desktop
                             visualStyle: output.visualStyle
                             page: output.dashboardPage
+                            overflow: output.indicatorStrip?.overflow ?? []
+                            media: output.media
+                            notices: output.notices
+                            onWidgetSelected: kind => output.selectWidget(kind)
                             pinned: view.explicitIndex === view.sections.indexOf(dashboardSection)
                             onTrayMenuChanged: (icon, visible) => output.trayMenuChanged(icon, visible)
                             onDismissed: view.closeSection()
@@ -376,7 +424,7 @@ Scope {
                     contentReveal: output.toastContent ? output.toastReveal : 1
                     geometry: ({ edge: FrameGeometry.Right, position: 0.50, shoulderFraction: 0.06,
                         length: Math.round(output.notificationLength),
-                        depth: output.settings.drawerDepth })
+                        depth: output.frameSettings.drawerDepth })
 
                     content: Item {
                         Loader {
@@ -424,8 +472,8 @@ Scope {
                     contentInteractive: !output.osdContent
                     contentReveal: output.osdContent ? output.osdReveal : 1
                     geometry: ({ edge: FrameGeometry.Bottom, position: 0.52, shoulderFraction: 0.08,
-                        length: Math.round(Math.min(output.outputSize.width * 0.50, output.settings.drawerLength * 1.6)),
-                        depth: output.settings.drawerDepth })
+                        length: Math.round(Math.min(output.outputSize.width * 0.50, output.frameSettings.drawerLength * 1.6)),
+                        depth: output.frameSettings.drawerDepth })
 
                     content: Item {
                         Loader {
@@ -465,32 +513,50 @@ Scope {
                     sectionId: "launcher"
                     hoverOpens: false
                     loadOnExpand: true
-                    geometry: ({ edge: FrameGeometry.Top, position: 0.52, shoulderFraction: 0.07,
-                        length: Math.round(Math.min(output.outputSize.width * 0.51, output.settings.drawerLength * 1.7)),
-                        depth: output.settings.drawerDepth })
+                    geometry: ({ edge: FrameGeometry.Top,
+                        position: output.settingsMode && output.outputSize.width > 0
+                            ? 0.5 + (output.primaryWidth - output.edgeThickness) / (2 * output.outputSize.width) : 0.52,
+                        shoulderFraction: 0.07,
+                        length: output.settingsMode ? output.settingsLength
+                            : Math.round(Math.min(output.outputSize.width * 0.51, output.frameSettings.drawerLength * 1.7)),
+                        depth: output.settingsMode ? 440 : output.frameSettings.drawerDepth })
 
                     collapsedContent: FrameButton {
                         visualStyle: output.visualStyle
                         compact: true
+                        focusPolicy: Qt.NoFocus
                         glyph: "launcher"
                         description: qsTr("Applications and windows")
                         onClicked: output.launcherRequested()
                     }
 
-                    content: Item {
-                        Launcher {
-                            anchors {
-                                fill: parent
-                                topMargin: output.reservation[1]
-                            }
+                    content: Loader {
+                        anchors.fill: parent
+                        anchors.topMargin: output.reservation[1]
+                        sourceComponent: output.settingsMode ? settingsPanel : launcherPanel
 
-                            visualStyle: output.visualStyle
-                            catalog: output.catalog
-                            desktop: output.desktop
-                            opened: output.launcherOpen
-                            onDismissed: output.closeLauncher()
-                            onMediaRequested: output.toggleMedia()
-                            onDashboardRequested: page => output.openDashboard(page)
+                        Component {
+                            id: settingsPanel
+                            SettingsPane {
+                                configuration: output.settings
+                                visualStyle: output.visualStyle
+                                opened: output.settingsOpen
+                                onDismissed: output.closeTopSection()
+                            }
+                        }
+
+                        Component {
+                            id: launcherPanel
+                            Launcher {
+                                visualStyle: output.visualStyle
+                                catalog: output.catalog
+                                desktop: output.desktop
+                                opened: output.launcherOpen
+                                onDismissed: output.closeTopSection()
+                                onMediaRequested: output.toggleMedia()
+                                onSettingsRequested: output.settingsRequested()
+                                onDashboardRequested: page => output.openDashboard(page)
+                            }
                         }
                     }
                 }

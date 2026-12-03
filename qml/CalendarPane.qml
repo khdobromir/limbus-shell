@@ -10,7 +10,8 @@ Column {
 
     readonly property date today: system.clock.date
     property date month: new Date(today.getFullYear(), today.getMonth(), 1, 12)
-    readonly property int firstDay: Qt.locale().firstDayOfWeek % 7
+    readonly property int firstDay: system.clockSettings.firstDay === "monday" ? 1
+        : system.clockSettings.firstDay === "sunday" ? 0 : Qt.locale().firstDayOfWeek % 7
     readonly property int firstCell: (month.getDay() - firstDay + 7) % 7
 
     spacing: visualStyle.spacing

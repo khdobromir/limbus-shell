@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import Quickshell
 import Quickshell.Io
 import Limbus.Core
 
@@ -9,6 +8,7 @@ Item {
     id: backlight
 
     required property SessionTools tools
+    required property bool forcePolling
     readonly property bool supported: tools.executableAvailable("brightnessctl")
     readonly property bool monitorSupported: tools.executableAvailable("udevadm")
     property string device: ""
@@ -124,7 +124,7 @@ Item {
         // shortcut: re-read slowly when kernel events are unavailable, remove when the driver reports changes.
         interval: 3000
         repeat: true
-        running: backlight.device !== "" && (!events.running || Quickshell.env("LIMBUS_BRIGHTNESS_POLL") === "1")
+        running: backlight.device !== "" && (!events.running || backlight.forcePolling)
         onTriggered: backlight.refresh()
     }
 

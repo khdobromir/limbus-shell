@@ -60,8 +60,8 @@ def test(qs, gdbus, repo, temp):
         return run(gdbus, "call", "--session", "--dest", SERVICE, "--object-path",
                    PATH, "--method", f"{SERVICE}.{method}", *args)
 
-    def ipc(method):
-        return run(qs, "ipc", "-p", str(fixture), "call", "test", method)
+    def ipc(method, *args):
+        return run(qs, "ipc", "-p", str(fixture), "call", "test", method, *args)
 
     def status():
         return json.loads(ipc("status"))
@@ -74,7 +74,13 @@ def test(qs, gdbus, repo, temp):
     try:
         # Even with notifications and tray explicitly requested, hidden startup claims neither service.
         preflight = start(repo / "qml/shell.qml", LIMBUS_PREFLIGHT="1", LIMBUS_NOTIFICATIONS="1", LIMBUS_TRAY="1")
-        eventually(lambda: isinstance(json.loads(run(qs, "ipc", "-p", str(repo / "qml/shell.qml"), "call", "limbus", "outputs")), dict))
+        def preflight_ipc(target, method):
+            return run(qs, "ipc", "-p", str(repo / "qml/shell.qml"), "call", target, method)
+
+        eventually(lambda: json.loads(preflight_ipc("settings", "status"))["ready"])
+        assert preflight_ipc("settings", "open") == ""
+        assert preflight_ipc("settings", "reset") == "false"
+        assert not (Path(os.environ["XDG_CONFIG_HOME"]) / "limbus").exists()
         assert bus("NameHasOwner") == "(false,)"
         assert "org.kde.StatusNotifierWatcher" not in run(
             gdbus, "call", "--session", "--dest", "org.freedesktop.DBus", "--object-path",
@@ -125,9 +131,31 @@ def test(qs, gdbus, repo, temp):
         assert f"uint32 {resident}, 'default'" in signals
         assert f"uint32 {resident}, uint32 2" in signals
 
+        critical = notify("Critical", timeout=250, actions=True, hints="{'urgency': <byte 2>}")
+        time.sleep(0.35)
+        assert status()["summary"] == "Critical" and status()["active"] == 1
+        call("CloseNotification", str(critical))
+        eventually(lambda: status()["reason"] == 3)
+
+        later = notify("Interacting", timeout=350, actions=True, hints="{'resident': <true>}")
+        ipc("interact", "true")
+        time.sleep(0.45)
+        assert status()["active"] == 1
+        ipc("invoke")
+        eventually(lambda: f"uint32 {later}, 'default'" in signal_log.read_text())
+        ipc("interact", "false")
+        eventually(lambda: status()["reason"] == 1)
+
+        closed = notify("Close during interaction", timeout=5000, actions=True)
+        ipc("interact", "true")
+        call("CloseNotification", str(closed))
+        eventually(lambda: status()["reason"] == 3)
+
+        pinned = notify("Bounded critical", hints="{'urgency': <byte 2>}")
         for index in range(50):
             notify(f"Bounded {index}")
         assert status()["count"] == 48
+        call("CloseNotification", str(pinned))
         notify("x" * 800)
         assert len(status()["summary"]) == 240
         notify("Inline pixels", hints="{'image-data': <(1, 1, 4, true, 8, 4, [byte 255, 0, 0, 255])>}")

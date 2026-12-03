@@ -1,0 +1,70 @@
+{
+  "appearance": {
+    "material": "solid",
+    "glassOpacity": 0.85,
+    "outlineOpacity": 0.15,
+    "background": "",
+    "foreground": "",
+    "accent": "",
+    "muted": "",
+    "border": "",
+    "urgent": "",
+    "fontFamily": "",
+    "textSize": 0,
+    "controlRadius": 6
+  },
+  "frame": {
+    "primaryWidth": 40,
+    "edgeThickness": 15,
+    "radius": 16,
+    "drawerDepth": 280,
+    "drawerLength": 360
+  },
+  "motion": {
+    "enabled": true,
+    "expandMs": 220,
+    "collapseMs": 180,
+    "hoverMs": 100,
+    "leaveMs": 200
+  },
+  "bar": {
+    "upper": ["clock", "weather", "media"],
+    "middle": ["tray-item", "tray", "keyboard", "bluetooth", "brightness", "power"],
+    "lower": ["notifications", "network", "audio", "battery"],
+    "hidden": [],
+    "workspaceSlots": 5,
+    "focusedWindow": true
+  },
+  "clock": {
+    "format": "locale",
+    "zones": [],
+    "firstDay": "locale"
+  },
+  "weather": {
+    "location": "",
+    "unit": "C",
+    "forecastDays": 4
+  },
+  "media": {
+    "indicator": true,
+    "selection": "playing"
+  },
+  "notifications": {
+    "dnd": false,
+    "banners": true,
+    "criticalBypassDnd": false,
+    "historyLimit": 48,
+    "bannerMs": 5000
+  },
+  "osd": {
+    "enabled": true,
+    "durationMs": 1500,
+    "volume": true,
+    "mute": true,
+    "microphone": true,
+    "brightness": true
+  },
+  "runtime": {
+    "brightnessPoll": false
+  }
+}

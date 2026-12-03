@@ -15,7 +15,7 @@ Implement one requested stage at a time. These are scope boundaries, not a reque
 | 08 — Launcher & Search | Main menu and application, command and window navigation. Add search and clipboard features when required. |
 | 08.1 — Stabilization & Visual Refinement | Keep launcher focus scoped to explicit use, support native tray menus, preserve the device action selected on press, and refine the vertical primary bar. |
 | 09 — Notification Center & OSD | Shared native notifications, bounded history, Do Not Disturb, integrated banners and level OSD, with event-driven backlight updates. |
-| 10 — Configuration | User settings and customization; graphical settings if still needed. |
+| 10 — Configuration | One reactive JSON configuration, integrated settings and recovery IPC, configurable indicators, and corrected notification lifetimes. |
 | 11 — Platform Integration | Omarchy and Standalone installation, essential session services, verified compatibility, and optional distribution-specific actions and integrations. |
 | 12 — Optimization & Release | Targeted profiling, stability, portability checks and release documentation. |
 

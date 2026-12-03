@@ -9,7 +9,20 @@ Item {
 
     required property SessionTools tools
     readonly property bool available: tools.ownsNotifications
-    property bool dnd: false
+    required property Configuration settings
+    readonly property var policy: settings.effective.notifications
+    readonly property bool dnd: policy?.dnd ?? false
+    readonly property int historyLimit: policy?.historyLimit ?? 48
+    onHistoryLimitChanged: trim(historyLimit)
+
+    function setDnd(value: bool): void {
+        settings.save(settings.revision, { notifications: { dnd: value } });
+    }
+
+    function allowsBanner(entry: NotificationEntry): bool {
+        return entry !== null && available && (policy?.banners ?? true) && !entry.data?.limited
+            && (!dnd || (policy?.criticalBypassDnd && entry.data?.urgency === NotificationUrgency.Critical));
+    }
     property list<NotificationEntry> entries: []
     readonly property int unreadCount: entries.filter(entry => entry.unread).length
 
@@ -17,13 +30,19 @@ Item {
 
     Component.onCompleted: tools.watchNotifications()
 
-    function receive(notification: Notification): void {
-        if (entries.length >= 48) {
-            const oldest = entries[entries.length - 1];
-            entries = entries.slice(0, -1);
-            oldest.live?.expire();
-            oldest.destroy();
+    function trim(limit: int): void {
+        while (entries.length > limit) {
+            const oldest = entries.slice().reverse();
+            const victim = oldest.find(entry => !entry.live)
+                ?? oldest.find(entry => entry.data?.urgency !== NotificationUrgency.Critical) ?? oldest[0];
+            entries = entries.filter(entry => entry !== victim);
+            victim.live?.expire();
+            victim.destroy();
         }
+    }
+
+    function receive(notification: Notification): void {
+        trim(historyLimit - 1);
         notification.tracked = true;
         const entry = record.createObject(state, { live: notification }) as NotificationEntry;
         entries = [entry, ...entries];

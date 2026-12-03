@@ -10,12 +10,11 @@ import "adapters"
 ShellRoot {
     id: shell
 
-    readonly property bool mapSurfaces: Quickshell.env("LIMBUS_PREFLIGHT") !== "1"
-    readonly property bool notificationsEnabled: mapSurfaces
-        && (Quickshell.env("LIMBUS_NOTIFICATIONS") === "1" || (Quickshell.env("LIMBUS_REPLACING") === "1"
-            && Quickshell.env("LIMBUS_NOTIFICATIONS") !== "0"))
+    readonly property bool preflight: Quickshell.env("LIMBUS_PREFLIGHT") === "1"
+    readonly property bool mapSurfaces: config.ready && !preflight
+    readonly property bool notificationsEnabled: mapSurfaces && config.effective.notifications.server
 
-    Standalone { id: launchSettings }
+    Configuration { id: config }
     LauncherCatalog { id: applicationCatalog }
 
     function focusedOutput(): FrameOutput {
@@ -37,48 +36,55 @@ ShellRoot {
         }
     }
 
-    function closeLaunchers(): string {
-        for (const instance of screenOutputs.instances) {
-            const output = instance as FrameOutput;
-            if (output.closeLauncher())
-                return output.screen?.name ?? "";
-        }
-        return "";
+    function closeTopSections(): void {
+        for (const instance of screenOutputs.instances)
+            (instance as FrameOutput).closeTopSection();
     }
 
-    function showLauncher(output: FrameOutput, toggle: bool): string {
+    function closeLauncher(): string {
+        const output = screenOutputs.instances.find(instance => (instance as FrameOutput).launcherOpen) as FrameOutput;
+        return output?.closeTopSection() ? output.screen?.name ?? "" : "";
+    }
+
+    function showTop(output: FrameOutput, settings: bool, toggle: bool): string {
         if (!output)
             return "";
-        if (toggle && output.launcherOpen) {
-            output.closeLauncher();
+        const opened = settings ? output.settingsOpen : output.launcherOpen;
+        if (opened && toggle) {
+            output.closeTopSection();
             return "";
         }
-        if (!output.launcherOpen) {
-            closeLaunchers();
-            if (!output.openLauncher())
+        if (!opened) {
+            closeTopSections();
+            if (!output.openTopSection(settings))
                 return "";
-            applicationCatalog.refresh();
+            if (!settings)
+                applicationCatalog.refresh();
         }
         return output.screen?.name ?? "";
     }
+
     HyprlandState { id: desktopState; interactive: shell.mapSurfaces }
 
     Loader {
         id: systemLoader
         active: shell.mapSurfaces
-        sourceComponent: SystemState {}
+        sourceComponent: SystemState { settings: config }
     }
 
     Loader {
         id: mediaLoader
         active: shell.mapSurfaces
-        sourceComponent: MediaState {}
+        sourceComponent: MediaState { preferPlaying: config.effective.media?.selection !== "stable" }
     }
 
     Loader {
         id: notificationsLoader
         active: shell.notificationsEnabled && systemLoader.item !== null
-        sourceComponent: NotificationState { tools: (systemLoader.item as SystemState).tools }
+        sourceComponent: NotificationState {
+            settings: config
+            tools: (systemLoader.item as SystemState).tools
+        }
     }
 
     Connections {
@@ -86,7 +92,7 @@ ShellRoot {
 
         function onReceivedEntry(entry: NotificationEntry): void {
             const notices = notificationsLoader.item as NotificationState;
-            if (!notices.available || notices.dnd || entry.data?.limited)
+            if (!notices.allowsBanner(entry))
                 return;
             const output = shell.unsolicitedTarget();
             if (output?.showToast(entry))
@@ -103,6 +109,9 @@ ShellRoot {
                     (instance as FrameOutput).clearOsd(kind);
                 return;
             }
+            const policy = config.effective.osd;
+            if (!policy.enabled || !policy[kind])
+                return;
             const output = shell.unsolicitedTarget();
             if (output?.showOsd(kind, value, muted))
                 shell.clearOtherPresentations(output);
@@ -111,18 +120,20 @@ ShellRoot {
 
     OmarchyPalette {
         id: omarchy
-        enabled: Quickshell.env("LIMBUS_THEME") === "omarchy"
+        enabled: shell.mapSurfaces && config.effective.appearance.theme === "omarchy"
     }
 
     VisualStyle {
         id: style
-        systemPalette: omarchy.palette
+        appearance: config.effective.appearance ?? ({})
+        overrides: config.overrides.appearance ?? ({})
+        systemPalette: omarchy.enabled ? omarchy.palette : ({})
     }
 
     Variants {
         id: screenOutputs
 
-        model: Quickshell.screens
+        model: config.ready ? Quickshell.screens : []
 
         FrameOutput {
             id: frameOutput
@@ -130,7 +141,7 @@ ShellRoot {
             required property ShellScreen modelData
 
             screen: modelData
-            settings: launchSettings
+            settings: config
             visualStyle: style
             desktop: desktopState
             mapSurfaces: shell.mapSurfaces
@@ -139,16 +150,33 @@ ShellRoot {
             notices: notificationsLoader.item as NotificationState
             notificationsEnabled: shell.notificationsEnabled
             catalog: applicationCatalog
-            onLauncherRequested: shell.showLauncher(frameOutput, true)
+            onLauncherRequested: shell.showTop(frameOutput, false, true)
+            onSettingsRequested: shell.showTop(frameOutput, true, true)
         }
     }
 
     IpcHandler {
         target: "launcher"
 
-        function open(): string { return shell.showLauncher(shell.focusedOutput(), false); }
-        function toggle(): string { return shell.showLauncher(shell.focusedOutput(), true); }
-        function close(): string { return shell.closeLaunchers(); }
+        function open(): string { return shell.showTop(shell.focusedOutput(), false, false); }
+        function toggle(): string { return shell.showTop(shell.focusedOutput(), false, true); }
+        function close(): string { return shell.closeLauncher(); }
+    }
+
+    IpcHandler {
+        target: "settings"
+
+        function open(): string { return shell.showTop(shell.focusedOutput(), true, false); }
+        function toggle(): string { return shell.showTop(shell.focusedOutput(), true, true); }
+        function reload(): void { config.reload(); }
+        function reset(): bool { return !shell.preflight && config.save(config.revision, {}, true); }
+        function status(): string {
+            return JSON.stringify({
+                path: config.path, ready: config.ready, busy: config.busy, revision: config.revision,
+                error: config.error, saveError: config.saveError, effective: config.effective,
+                requested: config.requested, overrides: config.overrides, restartPending: config.restartPending
+            });
+        }
     }
 
     IpcHandler {

@@ -15,6 +15,7 @@ using namespace std::chrono_literals;
 namespace {
 constexpr auto refreshInterval = 45min;
 constexpr qsizetype maxResponse = 64 * 1024;
+constexpr int maxForecastDays = 7;
 }
 
 Weather::Weather(QObject *parent) : QObject(parent)
@@ -23,24 +24,38 @@ Weather::Weather(QObject *parent) : QObject(parent)
     connect(&m_timer, &QTimer::timeout, this, &Weather::request);
 }
 
-void Weather::configure(const QString &location, bool fahrenheit)
+void Weather::configure(const QString &location, bool fahrenheit, int forecastDays)
 {
     const auto parts = location.split(u',');
-    if (m_configured || parts.size() != 2)
+    bool validLatitude = false, validLongitude = false;
+    const auto latitude = parts.value(0).toDouble(&validLatitude);
+    const auto longitude = parts.value(1).toDouble(&validLongitude);
+    const bool configured = parts.size() == 2 && validLatitude && validLongitude
+        && std::abs(latitude) <= 90 && std::abs(longitude) <= 180;
+    if (m_configured == configured && (!configured || (m_latitude == latitude && m_longitude == longitude
+            && m_fahrenheit == fahrenheit && m_forecastDays == forecastDays)))
         return;
 
-    bool validLatitude = false;
-    bool validLongitude = false;
-    const auto latitude = parts[0].toDouble(&validLatitude);
-    const auto longitude = parts[1].toDouble(&validLongitude);
-    if (!validLatitude || !validLongitude || !(std::abs(latitude) <= 90 && std::abs(longitude) <= 180))
-        return;
-
+    m_timer.stop();
+    if (m_reply) {
+        disconnect(m_reply, nullptr, this, nullptr);
+        m_reply->abort();
+        m_reply->deleteLater();
+        m_reply = nullptr;
+    }
+    m_configured = configured;
     m_latitude = latitude;
     m_longitude = longitude;
     m_fahrenheit = fahrenheit;
-    m_configured = true;
-    request();
+    m_forecastDays = std::clamp(forecastDays, 1, maxForecastDays);
+    m_forecast.clear();
+    m_updated = {};
+    m_failed = m_busy = m_retried = false;
+    emit forecastChanged();
+    if (configured)
+        request();
+    else
+        emit statusChanged();
 }
 
 void Weather::refresh()
@@ -63,7 +78,7 @@ void Weather::request()
     query.addQueryItem(QStringLiteral("longitude"), QString::number(m_longitude, 'f', 4));
     query.addQueryItem(QStringLiteral("current"), QStringLiteral("temperature_2m,weather_code"));
     query.addQueryItem(QStringLiteral("daily"), QStringLiteral("temperature_2m_min,temperature_2m_max,weather_code"));
-    query.addQueryItem(QStringLiteral("forecast_days"), QStringLiteral("4"));
+    query.addQueryItem(QStringLiteral("forecast_days"), QString::number(m_forecastDays));
     query.addQueryItem(QStringLiteral("timezone"), QStringLiteral("auto"));
     if (m_fahrenheit)
         query.addQueryItem(QStringLiteral("temperature_unit"), QStringLiteral("fahrenheit"));
@@ -72,7 +87,7 @@ void Weather::request()
     QNetworkRequest request(url);
     request.setTransferTimeout(10s);
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
-    auto *reply = m_network->get(request);
+    auto *reply = m_reply = m_network->get(request);
     reply->setReadBufferSize(maxResponse + 1);
     m_busy = true;
     m_manualRefreshAfter = QDateTime::currentMSecsSinceEpoch() + 30000;
@@ -92,12 +107,6 @@ void Weather::request()
             && reply->bytesAvailable() <= maxResponse ? parseForecast(reply->readAll()) : QVariantMap();
         const bool retry = forecast.isEmpty() && !m_retried && (status == 0 || status >= 500);
         m_retried = retry;
-        if (!forecast.isEmpty()) {
-            m_forecast = forecast;
-            m_updated = QDateTime::currentDateTimeUtc();
-            emit forecastChanged();
-        }
-
         auto delay = std::chrono::seconds(retry ? 60 : refreshInterval / 1s);
         if (status == 429 || status == 503) {
             const auto retryAfter = reply->rawHeader("Retry-After").toLongLong();
@@ -105,10 +114,16 @@ void Weather::request()
             m_manualRefreshAfter = QDateTime::currentMSecsSinceEpoch() + delay / 1ms;
         }
 
+        m_reply = nullptr;
         m_busy = false;
         m_failed = forecast.isEmpty();
         reply->deleteLater();
         m_timer.start(delay);
+        if (!forecast.isEmpty()) {
+            m_forecast = forecast;
+            m_updated = QDateTime::currentDateTimeUtc();
+            emit forecastChanged();
+        }
         emit statusChanged();
     });
 }
@@ -130,7 +145,7 @@ QVariantMap Weather::parseForecast(const QByteArray &body)
     const auto minima = daily.value("temperature_2m_min").toArray();
     const auto maxima = daily.value("temperature_2m_max").toArray();
     const auto codes = daily.value("weather_code").toArray();
-    if (dates.isEmpty() || dates.size() > 4 || dates.size() != minima.size()
+    if (dates.isEmpty() || dates.size() > maxForecastDays || dates.size() != minima.size()
         || dates.size() != maxima.size() || dates.size() != codes.size())
         return {};
 

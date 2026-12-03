@@ -20,6 +20,16 @@ int main()
         return 1;
     }
 
+    const auto extended = QByteArray(valid)
+        .replace("2026-12-04", "2026-12-04\", \"2026-12-05\", \"2026-12-06\", \"2026-12-07")
+        .replace("[-5, -2]", "[-5, -2, 1, 2, 3]")
+        .replace("[4, 5]", "[4, 5, 6, 7, 8]")
+        .replace("[45, 0]", "[45, 0, 0, 0, 0]");
+    if (Weather::parseForecast(extended).value("days").toList().size() != 5) {
+        qCritical() << "Extended daily forecast rejected";
+        return 1;
+    }
+
     for (const auto &invalid : {QByteArray("{}"), QByteArray(valid).replace("[45, 0]", "[45]"),
                                QByteArray(valid).replace("2026-12-03", "invalid"),
                                QByteArray(valid).replace("[-5, -2]", "[null, -2]"),

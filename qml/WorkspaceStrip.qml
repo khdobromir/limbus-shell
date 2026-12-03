@@ -20,7 +20,7 @@ Item {
     readonly property int slotHeight: 28
     readonly property int slotWidth: Math.min(width, 32)
     readonly property bool showWindow: focusedWindow !== null && height >= 2 * slotHeight
-    readonly property int capacity: Math.floor(height / slotHeight) - (showWindow ? 1 : 0)
+    readonly property int capacity: Math.max(0, Math.floor(height / slotHeight) - (showWindow ? 1 : 0))
     readonly property bool overflow: workspaces.length > capacity
     readonly property bool showCount: overflow && capacity >= 2
     readonly property int slots: Math.min(workspaces.length, capacity - (showCount ? 1 : 0))
@@ -51,6 +51,7 @@ Item {
                 width: strip.slotWidth
                 height: strip.slotHeight
                 enabled: workspace !== null
+                focusPolicy: Qt.NoFocus
                 text: workspace?.name ?? ""
                 hoverEnabled: true
 

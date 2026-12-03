@@ -31,29 +31,76 @@ LIMBUS_THEME=omarchy LIMBUS_MATERIAL=glass \
 
 Stop the foreground process with Ctrl+C, or use `quickshell kill -p "$PWD/qml/shell.qml"` from the same session. The absolute configuration path scopes shutdown to Limbus. For a Debug run, use `build/debug/qml`.
 
-Prefix the launch command with any startup settings from the table.
+## Configuration and settings
 
-| Setting | Default or accepted values |
+Open **Settings** from the launcher or call the settings IPC. The focused output uses the upper drawer. Use Tab to move among controls and Escape to close and return focus. **Apply** or Ctrl+Enter validates and saves the whole draft. Geometry and workspace reservations change together after Apply. Changes to ordinary hover and morphing preserve the reservation. Appearance controls show color and opacity samples before saving. To restore defaults, choose **Reset…** and confirm **Restore all defaults**.
+
+Limbus reads `$XDG_CONFIG_HOME/limbus/config.json`, with `~/.config/limbus/config.json` as the fallback. A missing file uses the defaults in [config.example.json](config.example.json) without creating a file. The example leaves mode-dependent keys and weather opt-in implicit. Use partial JSON to set just the properties you want. File changes and atomic replacements reload automatically. A malformed file or invalid known property keeps the last valid settings, or defaults on the first load. Errors include the offending property or JSON byte offset. Apply uses an atomic replacement, preserves unknown properties, and refuses to overwrite a file that has changed since the edit began. An external edit conflicts with an open draft and discarding the draft refreshes the form.
+
+Precedence is built-in defaults, then the JSON file, then a valid explicit environment override on the launch command. Invalid environment values are logged and ignored. Settings shows the controlling variable and locks the corresponding editor. Only the draft's changes are written to the file. The independent theme default is `standalone`. Temporary replacement defaults to `omarchy`, hosts the tray and enables the notification server after handoff. Explicit JSON selections and environment overrides take precedence in either mode.
+
+| Section | Supported settings |
 | --- | --- |
-| `LIMBUS_MATERIAL` | `solid` (default) or `glass` |
-| `LIMBUS_PRIMARY_WIDTH` | 40 logical px for the left edge |
-| `LIMBUS_THICKNESS`, `LIMBUS_RADIUS` | 15 logical px on the other three edges and a 16 px inner corner radius |
-| `LIMBUS_DRAWER_DEPTH`, `LIMBUS_DRAWER_LENGTH` | Size references of 280 logical px inward and 360 px along the edge. Individual sections are sized relative to these values and constrained to the available space. |
-| `LIMBUS_EXPAND_MS`, `LIMBUS_COLLAPSE_MS` | 220 and 180 ms for full travel |
-| `LIMBUS_HOVER_MS`, `LIMBUS_LEAVE_MS` | 100 ms before expansion and 200 ms before collapse |
-| `LIMBUS_ANIMATIONS` | Set to `0` for immediate geometry changes after the hover delays |
-| `LIMBUS_GLASS_OPACITY` | 0.85, range 0.1–1 |
-| `LIMBUS_GLASS_OUTLINE_OPACITY` | 0.15, range 0–1. Use 0 to hide the outline. |
-| `LIMBUS_THEME` | Independent launch defaults to `standalone`. Replacement defaults to `omarchy` and follows the active `colors.toml`. |
-| `LIMBUS_CLOCK_FORMAT`, `LIMBUS_TIME_ZONES` | Locale default, `12` or `24`. Optional comma-separated IANA zones, such as `UTC,Asia/Tokyo`. |
-| `LIMBUS_WEATHER_LOCATION`, `LIMBUS_WEATHER_UNIT` | Optional latitude,longitude of a chosen location, for example `48.86,2.35`. Default Celsius. Set `F` for Fahrenheit. |
-| `LIMBUS_TRAY` | Defaults to `0` for independent development. Set `1` when Limbus should host the tray. Replacement enables it after Omarchy exits. |
-| `LIMBUS_NOTIFICATIONS` | Independent mode defaults to `0`. Use `1` to receive notifications when the D-Bus name is free. Replacement defaults to `1`. |
-| `LIMBUS_OSD_MS` | 1500 ms after the latest confirmed value, with a 250 ms minimum. |
-| `LIMBUS_BRIGHTNESS_POLL` | Set to `1` to read the selected backlight every 3 s for drivers that omit events. This fallback also applies when the event monitor cannot run. |
-| `LIMBUS_BACKGROUND`, `LIMBUS_FOREGROUND`, `LIMBUS_ACCENT`, `LIMBUS_MUTED`, `LIMBUS_BORDER` | Standalone palette overrides in `#RRGGBB` form, also used for missing Omarchy colors. |
+| `appearance` | `theme` is `standalone`, `omarchy`, or `custom`. `material` is `solid` or `glass`. `glassOpacity` accepts 0.10–1 and `outlineOpacity` 0–1. `background`, `foreground`, `accent`, `muted`, `border`, and `urgent` accept `#RRGGBB` or an empty string for defaults. `fontFamily` is empty for the system font. `textSize` is 0 for system size or 9–24 px. `controlRadius` accepts 0–24 px. |
+| `frame` | `primaryWidth` 26–96, `edgeThickness` 4–48, `radius` 0–64, `drawerDepth` 180–640, and `drawerLength` 180–900, in logical px. The layout constrains dimensions on small outputs. |
+| `motion` | `enabled` switches animations on or off. `expandMs`, `collapseMs`, `hoverMs`, and `leaveMs` are integer milliseconds from 0 to 2000. Hover delays apply independently of animation. |
+| `bar` | `upper`, `middle`, and `lower` are ordered lists of widget IDs. `hidden` hides widgets without losing their positions. `workspaceSlots` caps the workspace strip at 1–8 rows. `focusedWindow` controls the focused-window icon. |
+| `clock` | `format` is `locale`, `12`, or `24`. `zones` lists up to eight IANA time zones. `firstDay` is `locale`, `monday` or `sunday`. |
+| `weather` | `location` contains latitude,longitude or an empty string. A chosen location enables weather by default. `enabled` can explicitly disable requests. `unit` is `C` or `F`. `forecastDays` accepts 1–7. |
+| `media` | `indicator` controls the compact indicator. `selection` is `playing` to prefer a playing player or `stable` to keep the current player until it leaves. Manual choice in the media drawer lasts for the session. |
+| `notifications` | `server` controls service ownership, `dnd` controls Do Not Disturb, `banners` enables banners, and `criticalBypassDnd` lets critical banners through DND. `historyLimit` accepts 1–48 entries and `bannerMs` 500–30000 ms. |
+| `osd` | `enabled` and the individual `volume`, `mute`, `microphone`, and `brightness` toggles affect presentation. `durationMs` accepts 250–10000 ms. |
+| `runtime` | `tray` controls tray hosting. `brightnessPoll` enables a 3 s fallback for drivers without backlight events. |
 
-Restart Limbus to change launch settings. On small outputs the frame fits the available space and the workspace list shows fewer items. The drawer needs enough space for its controls. In Omarchy mode, a palette with valid top-level `background` and `foreground` colors takes precedence and updates all outputs on file changes. Optional colors use the system value when available, then a valid environment override, then a default based on the active background. Omarchy's `muted` tints the primary text color to keep secondary text readable. Limbus keeps the last valid palette through missing or incomplete files and uses the standalone palette until the first valid load. Standalone mode requires only the normal Quickshell dependencies.
+A restart is required for `appearance.material`, `notifications.server`, and `runtime.tray`. The running values remain active until restart. Everything else updates live when applied. Native geometry clamps the requested shape against each output. Small outputs may have less drawer space. The IPC stays available even if the screen is too small to display settings.
+
+The installed Omarchy adapter follows the active `colors.toml` and keeps its last valid palette through file replacement. A valid Omarchy color takes precedence in that mode, with the supplied custom color as a fallback. Standalone uses built-in colors and any explicit palette environment overrides. Custom uses the JSON palette and those overrides. Missing foregrounds are derived from the background for readable light and dark palettes. Liquid Glass contrast also depends on the backdrop.
+
+Widget IDs are listed in the example. Give each widget at most one group. An explicit group replaces its default list and moves its members out of any omitted groups. Unassigned widgets stay out of the bar. **Restore default arrangement** on the Widgets page resets the bar draft for the next Apply. Launcher and workspace access stay above the configurable groups. When space runs short, the bar prioritizes network, audio, battery if present, and notifications. Use the ellipsis to access lower-priority indicators when there is space for the overflow button. Weather, compact media and tray items also depend on their feature settings and availability.
+
+The existing launch overrides remain available.
+
+| Environment | JSON keys |
+| --- | --- |
+| `LIMBUS_THEME`, `LIMBUS_MATERIAL`, `LIMBUS_GLASS_OPACITY`, `LIMBUS_GLASS_OUTLINE_OPACITY` | `appearance.theme`, `material`, `glassOpacity`, `outlineOpacity` |
+| `LIMBUS_BACKGROUND`, `LIMBUS_FOREGROUND`, `LIMBUS_ACCENT`, `LIMBUS_MUTED`, `LIMBUS_BORDER` | Matching appearance colors |
+| `LIMBUS_PRIMARY_WIDTH`, `LIMBUS_THICKNESS`, `LIMBUS_RADIUS`, `LIMBUS_DRAWER_DEPTH`, `LIMBUS_DRAWER_LENGTH` | `frame.primaryWidth`, `edgeThickness`, `radius`, `drawerDepth`, `drawerLength` |
+| `LIMBUS_ANIMATIONS`, `LIMBUS_EXPAND_MS`, `LIMBUS_COLLAPSE_MS`, `LIMBUS_HOVER_MS`, `LIMBUS_LEAVE_MS` | `motion.enabled`, `expandMs`, `collapseMs`, `hoverMs`, `leaveMs` |
+| `LIMBUS_CLOCK_FORMAT`, `LIMBUS_TIME_ZONES` | `clock.format`, `zones` (comma-separated) |
+| `LIMBUS_WEATHER_LOCATION`, `LIMBUS_WEATHER_UNIT` | `weather.location`, `unit` |
+| `LIMBUS_TRAY`, `LIMBUS_BRIGHTNESS_POLL`, `LIMBUS_NOTIFICATIONS`, `LIMBUS_OSD_MS` | `runtime.tray`, `runtime.brightnessPoll`, `notifications.server`, `osd.durationMs` |
+
+Boolean environment values are `1` and `0`. Values outside the documented bounds should be adjusted when migrating older launch commands.
+
+```sh
+quickshell ipc -p "$PWD/qml/shell.qml" call settings open
+quickshell ipc -p "$PWD/qml/shell.qml" call settings toggle
+quickshell ipc -p "$PWD/qml/shell.qml" call settings reload
+quickshell ipc -p "$PWD/qml/shell.qml" call settings status
+# Explicitly restore all known fields to their defaults
+quickshell ipc -p "$PWD/qml/shell.qml" call settings reset
+```
+
+Open and toggle report the output name when open. Reload and reset finish asynchronously. Use `status` for current values, restart changes and validation errors. Reset preserves unknown keys in a readable JSON object. If a file is malformed, reset replaces it with an empty object. To keep the original file for repair, move it aside and call reload. A failed reset leaves a diagnostic in `status`.
+
+For an optional Hyprland 0.57 shortcut, use a free key combination and adjust the path.
+
+```lua
+hl.bind("SUPER + SHIFT + COMMA",
+    hl.dsp.exec_cmd([[quickshell ipc -p "$HOME/programming/projects/limbus-shell/qml/shell.qml" call settings toggle]]))
+```
+
+### Configuration acceptance
+
+Use an isolated Hyprland with a private D-Bus. Start a test shell with a temporary configuration directory.
+
+```sh
+test_config=$(mktemp -d)
+XDG_CONFIG_HOME="$test_config" LIMBUS_NOTIFICATIONS=1 QML_IMPORT_PATH="$PWD/build/release/qml" \
+  quickshell -n -p "$PWD/qml/shell.qml"
+```
+
+From another terminal in the same disposable session, open settings and edit the bar layout, geometry and motion. Compare `hyprctl -j monitors` before Apply, after Apply, and during hover. Switch to a custom background and choose Glass. The color changes after Apply and the namespace changes after relaunch. Check that Escape releases focus. Move a widget to a different group and disable weather or media. Shrink the output to check the overflow button. Try an invalid manual edit and confirm `settings status` retains the last valid geometry. Use `settings reset` from the terminal to recover. The launch terminal prints configuration validation errors.
 
 ### Optional Hyprland blur
 
@@ -78,9 +125,9 @@ Remove the rule and reload to undo it. Restore the former global blur setting if
 
 ## System dashboard
 
-Click the clock, weather or a device indicator to open its page in the left drawer. Hover reopens the last page. Scroll a page to see the rest of its controls. Small outputs can also scroll the indicator strip. The calendar follows the locale’s first day of the week. Click the month label to return to today.
+Click the clock, weather or a device indicator to open its page in the left drawer. Hover reopens the last page. Scroll a page to see the rest of its controls. Small outputs collapse lower-priority indicators into the ellipsis. The calendar follows the configured first day of the week. Click the month label to return to today.
 
-- **Weather** is opt-in. Choose approximate city coordinates in the launch settings. The free Open-Meteo endpoint is for non-commercial use and receives only the chosen coordinates plus ordinary request metadata. One asynchronous forecast refreshes every 45 minutes for all outputs. The drawer shows the last valid data and its age during an outage. [Open-Meteo API](https://open-meteo.com/en/docs) · [Terms and privacy](https://open-meteo.com/en/terms)
+- **Weather** is opt-in. Choose approximate city coordinates in Settings. The free Open-Meteo endpoint is for non-commercial use and receives only the chosen coordinates plus ordinary request metadata. One asynchronous forecast refreshes every 45 minutes for all outputs. The drawer shows the last valid data and its age during an outage. [Open-Meteo API](https://open-meteo.com/en/docs) · [Terms and privacy](https://open-meteo.com/en/terms)
 - **Audio** shows the PipeWire defaults, device choices and up to 12 playback streams. Scroll the compact output indicator to adjust volume. Its highlight reflects an active capture link from the default, unmuted input.
 - **Network and Bluetooth** use NetworkManager and BlueZ. Limbus can connect saved or open Wi-Fi networks and paired Bluetooth devices. Use the settings buttons for credentials or pairing. They open `nm-connection-editor` or a terminal with `nmtui`, and `blueman-manager` or a terminal with `bluetoothctl --agent KeyboardDisplay`. In Bluetooth CLI mode, use `scan on`, `pair <address>` and `scan off` or exit the terminal when finished.
 - **Display and power** show the output name and logical size, internal backlight through optional `brightnessctl`, and UPower battery data. Kernel backlight events refresh the shared hardware level used by the dashboard and OSD. Power profiles appear while their service is available. Logind restart and shutdown appear only when permitted without an authentication prompt, and require confirmation. Use the independently managed desktop session for lock and suspend.
@@ -105,7 +152,7 @@ The native Spotify app works through MPRIS when it publishes a player. A Spotify
 
 ## Launcher and search
 
-Click the menu icon on the left or the top chevron. Type an application name, keyword, window title, application name or workspace. Use Up and Down to select, Enter or click to activate, and Escape to dismiss. Click outside the frame or switch workspaces to release launcher focus. With an empty query, the main menu gives access to the dashboard, media center, network settings and power actions. Log out is available in independent mode and requires confirmation.
+Click the menu icon on the left or the top chevron. Type an application name, keyword, window title, application name or workspace. Use Up and Down to select, Enter or click to activate, and Escape to dismiss. Click outside the frame or switch workspaces to release launcher focus. With an empty query, the main menu gives access to the dashboard, media center, network settings, power actions and Settings. Log out is available in independent mode and requires confirmation.
 
 Start the query with `>` for explicit command mode. Enter or **Run** starts the named program. Use double quotes around arguments containing spaces. Pipes, redirects and variable expansions are passed as literal arguments. Terminal desktop entries use the system's configured terminal launcher. On Arch, `xdg-terminal-exec` with an available terminal provides that integration.
 
@@ -128,11 +175,11 @@ For manual acceptance, open a disposable terminal named `Limbus workspace test`,
 
 ## Notifications and levels
 
-Click the bell in the primary bar or hover the right-edge marker. The center keeps up to 48 notifications in memory, including expired and dismissed history. Active entries offer application actions and explicit dismissal. Clear all removes history and closes active notifications. Do Not Disturb suppresses every banner, including critical notifications, while the service continues receiving notifications. The center gives critical notifications the urgent color. Opening the center marks the current history read.
+Click the bell in the primary bar or hover the right-edge marker. By default the center keeps up to 48 notifications in memory, including expired and dismissed history. The configurable limit removes the oldest completed entry first, then the oldest active ordinary notification, then the oldest active critical notification if every retained entry is critical. Active entries offer application actions and explicit dismissal. Clear all removes history and closes active notifications. Do Not Disturb suppresses all banners by default. The critical bypass option keeps critical banners visible while ordinary ones are suppressed. Opening the center marks the current history read.
 
 The Quickshell server leaves an existing D-Bus owner in place. If the owner exits, the server can take the name. The bar indicates when the service is unavailable. The hidden replacement preflight leaves notification and tray ownership untouched. Ending a normal run releases the notification name with the process.
 
-A new notification can expand the right edge of the focused output for five seconds. Hovering extends the presentation until the pointer leaves. A notification's own expiration or closure also ends its banner. The bottom OSD shows changes to the default output volume and mute, the default microphone mute and the internal backlight. Both transient presentations use the existing frame and yield to explicit drawers and native tray menus. Rapid level changes update one OSD.
+A new notification can expand the right edge of the focused output for five seconds. Hovering holds the banner and pauses any ordinary expiration timer. The remaining timeout resumes on leave. Application closure or user dismissal still takes effect immediately. Critical notifications stay active independently of their banner, subject to the history bound and inline-image limit. The bottom OSD shows changes to the default output volume and mute, the default microphone mute and the internal backlight. Both transient presentations use the existing frame and yield to explicit drawers and native tray menus. Rapid level changes update one OSD.
 
 The center uses system icon theme names and displays plain text. It keeps up to 100 characters for the application, 240 for the summary, 2,000 for the body, and six actions. Arbitrary image files and links are ignored. Inline pixel attachments and oversized incoming text are reduced to bounded history text and expired promptly because the native API cannot drop their buffers independently. Notification actions only run while the original notification is active. The native API exposes replacement via property changes, so an identical replacement can keep the earlier expiration deadline.
 
@@ -164,7 +211,7 @@ From an independent terminal inside the unlocked Hyprland session, build Limbus 
 scripts/replace-omarchy
 ```
 
-The supervisor checks the Hyprland instance and Wayland display, starts Limbus with hidden surfaces to validate the configuration and imports, and records the original state in `$XDG_RUNTIME_DIR`. It accepts the inspected Omarchy launcher shipped with Omarchy `4.6.0.r8716.g6501897` and verifies the running shell belongs to it. Registry candidates and launchers must belong to both the selected Wayland display and the Hyprland session. An unknown launcher, ambiguous process state, or an active or pending lock stops the handoff. Once Omarchy has exited, the supervisor checks that Limbus stays up and that each output has its visual layer and expected edge reservations. Hidden preflight leaves system widgets and tray ownership disabled. The live instance enables the tray after the previous shell exits.
+The supervisor checks the Hyprland instance and Wayland display, starts Limbus with hidden surfaces to validate the configuration and imports, and records the original state in `$XDG_RUNTIME_DIR`. It accepts the inspected Omarchy launcher shipped with Omarchy `4.6.0.r8716.g6501897` and verifies the running shell belongs to it. Registry candidates and launchers must belong to both the selected Wayland display and the Hyprland session. An unknown launcher, ambiguous process state, or an active or pending lock stops the handoff. Once Omarchy has exited, the supervisor checks that Limbus stays up and that each output has its visual layer and expected edge reservations. Hidden preflight leaves system widgets and tray ownership disabled. The live instance starts the configured tray and notification services after the previous shell exits.
 
 Press Ctrl+C from the supervisor's terminal to exit and restore Omarchy. A clean Limbus exit, unexpected exit, SIGTERM, SIGHUP, or startup failure also triggers restoration. If Omarchy was originally running, recovery clears the record only after the session's Omarchy instance confirms `shell desktopReady`, including when it is already registered. Otherwise the record remains available for another recovery attempt. If Omarchy was already stopped, it stays stopped.
 

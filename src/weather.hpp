@@ -7,6 +7,7 @@
 #include <QtQml/qqmlregistration.h>
 
 class QNetworkAccessManager;
+class QNetworkReply;
 
 class Weather : public QObject
 {
@@ -27,7 +28,7 @@ public:
     bool busy() const { return m_busy; }
     bool failed() const { return m_failed; }
 
-    Q_INVOKABLE void configure(const QString &location, bool fahrenheit);
+    Q_INVOKABLE void configure(const QString &location, bool fahrenheit, int forecastDays);
     Q_INVOKABLE void refresh();
 
     static QVariantMap parseForecast(const QByteArray &body);
@@ -40,10 +41,12 @@ private:
     void request();
 
     QNetworkAccessManager *m_network = nullptr;
+    QNetworkReply *m_reply = nullptr;
     QTimer m_timer;
     QVariantMap m_forecast;
     QDateTime m_updated;
     qint64 m_manualRefreshAfter = 0;
+    int m_forecastDays = 4;
     double m_latitude = 0;
     double m_longitude = 0;
     bool m_configured = false;

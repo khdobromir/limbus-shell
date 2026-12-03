@@ -12,10 +12,14 @@ Flickable {
     required property VisualStyle visualStyle
     required property SystemState system
     required property HyprlandState desktop
+    required property MediaState media
+    required property NotificationState notices
+    required property list<string> overflow
     required property string page
     required property bool pinned
 
     signal dismissed()
+    signal widgetSelected(string kind)
     signal trayMenuChanged(icon: Item, visible: bool)
     required property string screenName
     required property string screenDescription
@@ -54,6 +58,7 @@ Flickable {
             sourceComponent: {
                 switch (dashboard.page) {
                 case "calendar": return calendarPage;
+                case "indicators": return indicatorsPage;
                 case "weather": return weatherPage;
                 case "tray": return trayPage;
                 case "keyboard": return keyboardPage;
@@ -62,6 +67,33 @@ Flickable {
                 case "display": return displayPage;
                 case "power": return powerPage;
                 default: return audioPage;
+                }
+            }
+        }
+    }
+
+    Component {
+        id: indicatorsPage
+
+        Column {
+            spacing: 4
+
+            Repeater {
+                model: dashboard.overflow
+
+                BarWidget {
+                    required property string modelData
+
+                    kind: modelData
+                    visualStyle: dashboard.visualStyle
+                    desktop: dashboard.desktop
+                    system: dashboard.system
+                    media: dashboard.media
+                    notices: dashboard.notices
+                    compact: false
+                    width: body.width
+                    onSelected: kind => dashboard.widgetSelected(kind)
+                    onTrayMenuChanged: (icon, shown) => dashboard.trayMenuChanged(icon, shown)
                 }
             }
         }

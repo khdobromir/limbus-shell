@@ -13,11 +13,14 @@ import Limbus.Core
 Item {
     id: systemState
 
+    required property Configuration settings
+    readonly property var clockSettings: settings.effective.clock
+    readonly property var weatherSettings: settings.effective.weather
     readonly property alias tools: platform
     readonly property alias clock: clock
-    readonly property alias weather: weather
+    readonly property alias weather: forecastClient
     readonly property string timeFormat: {
-        const mode = Quickshell.env("LIMBUS_CLOCK_FORMAT");
+        const mode = clockSettings.format;
         if (mode === "12")
             return "h:mm AP";
         if (mode === "24")
@@ -25,10 +28,9 @@ Item {
         const locale = Qt.locale().timeFormat(Locale.ShortFormat);
         return locale.replace(/([:.])s{1,2}/, "").replace(/\s+t+$/, "");
     }
-    readonly property bool fahrenheit: Quickshell.env("LIMBUS_WEATHER_UNIT") === "F"
-    readonly property list<string> zones: (Quickshell.env("LIMBUS_TIME_ZONES") || "").split(",")
-        .map(zone => zone.trim()).filter(zone => zone).slice(0, 8)
-    readonly property bool wantsTray: Quickshell.env("LIMBUS_TRAY") === "1"
+    readonly property bool fahrenheit: weatherSettings.unit === "F"
+    readonly property list<string> zones: clockSettings.zones
+    readonly property bool wantsTray: settings.effective.runtime.tray
     readonly property list<SystemTrayItem> trayItems: wantsTray
         ? SystemTray.items.values.filter(item => item.status !== Status.Passive) : []
     readonly property list<NetworkDevice> networkDevices: Networking.devices.values
@@ -79,7 +81,9 @@ Item {
         previousOutputAudio = outputAudio;
         if (previous && (!outputAudio || previous.node !== outputAudio.node))
             levelChanged("volume", -1, false);
-        else if (previous && (previous.volume !== outputAudio.volume || previous.muted !== outputAudio.muted))
+        else if (previous && previous.muted !== outputAudio.muted && settings.effective.osd.mute)
+            levelChanged("mute", outputAudio.volume, outputAudio.muted);
+        else if (previous && previous.volume !== outputAudio.volume)
             levelChanged("volume", outputAudio.volume, outputAudio.muted);
     }
 
@@ -95,6 +99,7 @@ Item {
     Backlight {
         id: backlight
         tools: platform
+        forcePolling: systemState.settings.effective.runtime.brightnessPoll
         onBrightnessChanged: {
             const previous = systemState.previousBrightness;
             systemState.previousBrightness = brightness;
@@ -105,10 +110,15 @@ Item {
 
     SystemClock { id: clock; precision: SystemClock.Minutes }
     SessionTools { id: platform }
-    Weather {
-        id: weather
-        Component.onCompleted: configure(Quickshell.env("LIMBUS_WEATHER_LOCATION") ?? "", systemState.fahrenheit)
+    Weather { id: forecastClient }
+
+    function configureWeather(): void {
+        forecastClient.configure(weatherSettings.enabled ? weatherSettings.location : "", fahrenheit,
+            weatherSettings.forecastDays);
     }
+
+    onWeatherSettingsChanged: Qt.callLater(configureWeather)
+    Component.onCompleted: Qt.callLater(configureWeather)
 
     PwObjectTracker { objects: [systemState.sink, systemState.source].filter(node => node !== null) }
 

@@ -11,6 +11,9 @@ QtObject {
     property double receivedAt: 0
     property bool unread: false
     property int closeReason: 0
+    property bool interacting: false
+    property int remaining: 0
+    property double deadline: 0
     readonly property list<NotificationAction> actions: live ? Array.prototype.slice.call(live.actions, 0, 6) : []
     readonly property var received: live ? ({
         application: live.appName.slice(0, 100),
@@ -50,16 +53,35 @@ QtObject {
         if (!snapshot())
             return;
         expiry.stop();
+        remaining = 0;
         if (data.limited) {
             // The native API exposes the image handle but cannot release its pixels while keeping the notification live.
             Qt.callLater(expireLimited);
-        } else if (data.timeout !== 0) {
+        } else if (data.urgency !== NotificationUrgency.Critical && data.timeout !== 0) {
             // Quickshell exposes the D-Bus expiration value in milliseconds.
-            expiry.interval = Number.isFinite(data.timeout) && data.timeout > 0
+            remaining = Number.isFinite(data.timeout) && data.timeout > 0
                 ? Math.max(1, Math.min(2147483647, Math.round(data.timeout))) : 8000;
-            expiry.start();
+            if (!interacting)
+                resumeExpiry();
         }
         updated();
+    }
+
+    onInteractingChanged: {
+        if (interacting && expiry.running) {
+            remaining = Math.max(1, Math.min(2147483647, deadline - Date.now()));
+            expiry.stop();
+        } else if (!interacting) {
+            resumeExpiry();
+        }
+    }
+
+    function resumeExpiry(): void {
+        if (!live || remaining <= 0)
+            return;
+        expiry.interval = remaining;
+        deadline = Date.now() + remaining;
+        expiry.restart();
     }
 
     function expireLimited(): void {
@@ -68,7 +90,10 @@ QtObject {
     }
 
     readonly property Timer expiry: Timer {
-        onTriggered: entry.live?.expire()
+        onTriggered: {
+            entry.remaining = 0;
+            entry.live?.expire();
+        }
     }
 
     readonly property Connections lifecycle: Connections {
@@ -77,6 +102,7 @@ QtObject {
         function onClosed(reason: int): void {
             entry.snapshot();
             entry.expiry.stop();
+            entry.remaining = 0;
             entry.closeReason = reason;
             entry.live = null;
             entry.finished();
