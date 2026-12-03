@@ -18,6 +18,7 @@ struct FrameSectionSpec
     Q_PROPERTY(int length MEMBER length)
     Q_PROPERTY(int depth MEMBER depth)
     Q_PROPERTY(int activationLength MEMBER activationLength)
+    Q_PROPERTY(bool independentActivation MEMBER independentActivation)
     Q_PROPERTY(qreal shoulderFraction MEMBER shoulderFraction)
 
 public:
@@ -26,6 +27,7 @@ public:
     int length = 0;
     int depth = 0;
     int activationLength = 0;
+    bool independentActivation = false;
     qreal shoulderFraction = 1.0 / 3;
 };
 
@@ -51,6 +53,7 @@ public:
         int length = 0;
         int depth = 0;
         int shoulder = 0;
+        int activationStart = 0;
         int activationLength = 0;
     };
 

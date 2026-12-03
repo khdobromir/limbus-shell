@@ -69,6 +69,7 @@ QtObject {
     readonly property Toplevel waylandFocus: ToplevelManager.activeToplevel
     readonly property HyprlandToplevel focusedWindow: Hyprland.activeToplevel
         ?? (waylandFocus ? waylandFocus.HyprlandToplevel.handle : null)
+    signal workspaceActivating()
     readonly property list<HyprlandWorkspace> workspaces: Hyprland.workspaces.values
         .filter(workspace => workspace.address && workspace.monitor
             && !workspace.address.startsWith("special:")
@@ -121,6 +122,7 @@ QtObject {
         const selector = workspaceSelector(workspace);
         if (!selector || /[\x00-\x1f\x7f]/.test(selector))
             return;
+        workspaceActivating();
         if (Hyprland.usingLua) {
             Hyprland.dispatch("function() local ws = hl.get_workspace(" + JSON.stringify(selector)
                 + "); if ws then hl.dispatch(hl.dsp.focus({ workspace = ws })) end end");

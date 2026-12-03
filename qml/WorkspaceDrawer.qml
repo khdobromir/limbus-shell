@@ -68,6 +68,17 @@ Item {
         }
     }
 
+    component WindowIconButton: WindowButton {
+        id: iconButton
+
+        required property string glyph
+
+        contentItem: FrameGlyph {
+            name: iconButton.glyph
+            ink: iconButton.enabled ? drawer.visualStyle.foreground : drawer.visualStyle.muted
+        }
+    }
+
     RowLayout {
         id: columns
 
@@ -256,21 +267,21 @@ Item {
                         color: drawer.visualStyle.foreground
                     }
 
-                    WindowButton {
+                    WindowIconButton {
                         Layout.preferredWidth: 27
                         Layout.fillHeight: true
                         enabled: drawer.desktop.workspaces.length > 0
-                        text: qsTr("↗")
+                        glyph: "move"
                         Accessible.name: qsTr("Move %1").arg(windowRow.title)
                         selected: drawer.moving && drawer.movingWindow === windowRow.modelData
                         window: windowRow.modelData
                         onChosen: target => drawer.movingWindow = selected ? null : target
                     }
 
-                    WindowButton {
-                        Layout.preferredWidth: 24
+                    WindowIconButton {
+                        Layout.preferredWidth: 27
                         Layout.fillHeight: true
-                        text: qsTr("×")
+                        glyph: "close"
                         Accessible.name: qsTr("Close %1").arg(windowRow.title)
                         window: windowRow.modelData
                         onChosen: target => drawer.desktop.close(target)

@@ -8,6 +8,7 @@ FrameButton {
     id: icon
 
     required property SystemTrayItem trayItem
+    signal menuVisibilityChanged(visible: bool)
 
     readonly property string title: trayItem?.title || trayItem?.id || "?"
 
@@ -17,10 +18,13 @@ FrameButton {
     image: trayItem ? trayItem.icon : ""
     checked: trayItem?.status === Status.NeedsAttention
 
+    Component.onDestruction: menuVisibilityChanged(false)
+
     QsMenuAnchor {
         id: contextMenu
         menu: icon.trayItem?.menu ?? null
         anchor.item: icon
+        onVisibleChanged: icon.menuVisibilityChanged(visible)
     }
 
     onClicked: {

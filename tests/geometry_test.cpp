@@ -41,6 +41,15 @@ int main(int argc, char **argv)
                 { edge: FrameGeometry.Left, position: 0.42, length: 200, depth: 280,
                     shoulderFraction: 1 / 10, activationLength: 216 }
             ])
+            readonly property frameLayout primaryBar: FrameGeometry.layout(Qt.size(701, 760), 15, 15, 15, 40, 16, [
+                { edge: FrameGeometry.Left, position: 0.06, length: 38, depth: 0, activationLength: 36 },
+                { edge: FrameGeometry.Left, position: 0.22, length: 182, depth: 280, activationLength: 168 },
+                { edge: FrameGeometry.Left, position: 0.58, length: 220, depth: 280,
+                    independentActivation: true, activationLength: 416, shoulderFraction: 0.045 }
+            ])
+            readonly property bool tallPrimaryStrip: primaryBar.activationBounds(2).height === 416
+                && primaryBar.contentBounds(2, 1).width >= 220 && hit(primaryBar, [0, 0, 0], 10, 695) === 2
+                && primaryBar.activationBounds(1).bottom <= primaryBar.activationBounds(2).top
 
             readonly property bool defaults: normal.thickness(FrameGeometry.Left) === 15 && normal.radius === 16
                 && normal.activationBounds(3) === Qt.rect(0, 365, 15, 80)
@@ -114,7 +123,7 @@ int main(int argc, char **argv)
     bool passed = true;
     for (const char *check : {"defaults", "orientations", "shoulderMask", "simultaneous",
                               "smallOpening", "portraitOpening", "emptyOutput", "workspaceDrawer",
-                              "asymmetricCorners"}) {
+                              "asymmetricCorners", "tallPrimaryStrip"}) {
         if (!checks->property(check).toBool()) {
             qCritical() << "Frame geometry check failed:" << check;
             passed = false;

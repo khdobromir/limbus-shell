@@ -4,7 +4,6 @@ import QtQuick
 import QtQuick.Controls.Basic as Basic
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Widgets
 import Limbus.Core
 import "LauncherSearch.js" as Search
@@ -162,7 +161,7 @@ FocusScope {
                 visualStyle: launcher.visualStyle
                 compact: true
                 Layout.preferredWidth: 28
-                text: "×"
+                glyph: "close"
                 description: qsTr("Close launcher")
                 onClicked: launcher.dismissed()
             }

@@ -116,6 +116,7 @@ FrameLayout FrameGeometry::layout(QSizeF output, int top, int right, int bottom,
             const auto &section = sections[index];
             const int span = std::min(section.length, last - first);
             const int start = std::clamp(center - span / 2, first, last - span);
+            const int slotStart = first;
             first = last;
             // Divide the inner opening by its corner diagonals and midlines.
             const int clearance = std::min({start - previous, along - next - start - span,
@@ -128,9 +129,12 @@ FrameLayout FrameGeometry::layout(QSizeF output, int top, int right, int bottom,
                 ? std::clamp(section.shoulderFraction, 0.0, 1.0 / 3) : 1.0 / 3;
             const int shoulder = std::clamp(static_cast<int>(span * fraction), 1, span / 3);
             const int plateau = span - 2 * shoulder;
-            const int activation = section.activationLength > 0 ? std::min(section.activationLength, plateau)
-                                                                : plateau;
-            frame.drawers[index] = {edge, start, span, std::max(thickness, reach), shoulder, activation};
+            const int activation = section.activationLength <= 0 ? plateau : std::min(section.activationLength,
+                section.independentActivation ? last - slotStart : plateau);
+            const int activationStart = section.independentActivation
+                ? std::clamp(center - activation / 2, slotStart, last - activation)
+                : start + (span - activation) / 2;
+            frame.drawers[index] = {edge, start, span, std::max(thickness, reach), shoulder, activationStart, activation};
             frame.edgeSections[edge].append(index);
         }
     }
@@ -153,7 +157,7 @@ QRectF FrameLayout::activationBounds(int index) const
     if (drawer.length == 0)
         return {};
 
-    return edgeRect(size, drawer.edge, drawer.start + (drawer.length - drawer.activationLength) / 2,
+    return edgeRect(size, drawer.edge, drawer.activationStart,
                     drawer.activationLength, edges[drawer.edge]);
 }
 

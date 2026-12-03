@@ -111,15 +111,15 @@ Item {
                 source: strip.application?.icon ? Quickshell.iconPath(strip.application.icon, true) : ""
             }
 
-            Text {
+            Loader {
                 anchors.centerIn: parent
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                visible: appIcon.status !== Image.Ready
-                text: qsTr("●")
-                elide: Text.ElideRight
-                color: strip.visualStyle.foreground
-                Accessible.ignored: true
+                active: appIcon.status !== Image.Ready
+                width: Math.min(18, strip.slotWidth)
+                height: width
+                sourceComponent: FrameGlyph {
+                    name: "window"
+                    ink: strip.visualStyle.muted
+                }
             }
         }
     }

@@ -29,6 +29,7 @@ Item {
         ? metrics.sectionAt(pointer.point.position, inputRects) : -1
     property int targetIndex: -1
     property int explicitIndex: -1
+    property bool holdTarget: false
 
     function openSection(section: FrameSection): bool {
         const index = sections.indexOf(section);
@@ -59,7 +60,7 @@ Item {
 
     onHoveredIndexChanged: {
         activation.stop();
-        if (explicitIndex !== -1 || hoveredIndex === -1 || hoveredIndex === targetIndex
+        if (holdTarget || explicitIndex !== -1 || hoveredIndex === -1 || hoveredIndex === targetIndex
             || !sections[hoveredIndex].hoverOpens)
             return;
         if (sections[hoveredIndex].progress > 0 || activationDelay === 0)
@@ -79,7 +80,7 @@ Item {
 
         interval: frame.activationDelay
         onTriggered: {
-            if (frame.explicitIndex === -1 && frame.hoveredIndex !== -1
+            if (!frame.holdTarget && frame.explicitIndex === -1 && frame.hoveredIndex !== -1
                 && frame.sections[frame.hoveredIndex].hoverOpens)
                 frame.setTarget(frame.hoveredIndex);
         }
@@ -87,7 +88,8 @@ Item {
 
     Timer {
         interval: frame.collapseDelay
-        running: frame.explicitIndex === -1 && frame.targetIndex !== -1 && frame.hoveredIndex !== frame.targetIndex
+        running: !frame.holdTarget && frame.explicitIndex === -1
+            && frame.targetIndex !== -1 && frame.hoveredIndex !== frame.targetIndex
         onTriggered: {
             if (frame.hoveredIndex !== frame.targetIndex)
                 frame.setTarget(-1);

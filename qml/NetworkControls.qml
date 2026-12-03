@@ -33,7 +33,13 @@ Column {
         visible: Networking.backend === NetworkBackendType.NetworkManager
             && pane.system.networkDevices.some(device => device.type === DeviceType.Wifi)
         enabled: Networking.wifiHardwareEnabled
-        onClicked: Networking.wifiEnabled = !Networking.wifiEnabled
+        property bool enableWifi
+
+        onPressed: enableWifi = !Networking.wifiEnabled
+        onClicked: {
+            if (visible && enabled && Networking.wifiEnabled !== enableWifi)
+                Networking.wifiEnabled = enableWifi;
+        }
     }
 
     Repeater {
@@ -68,15 +74,24 @@ Column {
                     checked: modelData.connected
                     enabled: !modelData.stateChanging && (modelData.connected || canConnect
                         || pane.system.hasNetworkSettings)
+                    property Network pressedNetwork
+                    property string operation
+
+                    onPressed: {
+                        pressedNetwork = modelData;
+                        operation = modelData.connected ? "disconnect" : canConnect ? "connect" : "settings";
+                    }
                     onClicked: {
-                        if (adapter.modelData.networks.indexOf(modelData) < 0)
+                        if (!pressedNetwork || modelData !== pressedNetwork || modelData.stateChanging
+                            || adapter.modelData.networks.indexOf(modelData) < 0
+                            || modelData.connected !== (operation === "disconnect"))
                             return;
                         pane.failure = "";
-                        if (modelData.connected)
+                        if (operation === "disconnect")
                             modelData.disconnect();
-                        else if (canConnect)
+                        else if (operation === "connect" && canConnect)
                             modelData.connect();
-                        else
+                        else if (operation === "settings" && pane.system.hasNetworkSettings)
                             pane.system.networkSettings();
                     }
 

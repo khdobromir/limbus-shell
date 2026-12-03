@@ -13,6 +13,7 @@ Implement one requested stage at a time. These are scope boundaries, not a reque
 | 06 — System Dashboard | Clock/calendar, world clock, weather, system tray, keyboard layout, system indicators and useful device controls. |
 | 07 — Media Center | MPRIS and media controls, with optional integration with the existing Spotify client. |
 | 08 — Launcher & Search | Main menu and application, command and window navigation. Add search and clipboard features when required. |
+| 08.1 — Stabilization & Visual Refinement | Keep launcher focus scoped to explicit use, support native tray menus, preserve the device action selected on press, and refine the vertical primary bar. |
 | 09 — Notification Center | Notifications, history, do-not-disturb and relevant OSD. Avoid competing notification daemons. |
 | 10 — Configuration | User settings and customization; graphical settings if still needed. |
 | 11 — Platform Integration | Omarchy and Standalone installation, essential session services, verified compatibility, and optional distribution-specific actions and integrations. |
@@ -25,6 +26,8 @@ Stage 06 adds the left system dashboard, shared Quickshell device state, opt-in 
 Stage 07 adds the bottom MPRIS center with a shared automatic or explicit player selection. A private D-Bus fixture verified player arrival and removal, external play/pause changes, commands and seeking. Spotify Connect remains optional follow-up work. The native Spotify player can appear through standard MPRIS.
 
 Stage 08 adds application and window search, direct command mode, a compact main menu and focused-output launcher IPC. A nested two-output session verified keyboard and window focus, terminal desktop entries, output removal and click-through. Clipboard history remains out of scope.
+
+Stage 08.1 uses Hyprland's focus grab for explicit launcher sessions and holds the current drawer while a native tray menu is visible. Device toggles preserve the target and operation selected on press. The primary bar uses monochrome line icons and dedicates more height to system indicators while limiting the workspace strip.
 
 ## Omarchy bar coverage
 

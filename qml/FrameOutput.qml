@@ -20,11 +20,22 @@ Scope {
     required property MediaState media
     required property LauncherCatalog catalog
 
-    signal launcherRequested()
     readonly property bool launcherOpen: view.explicitIndex === view.sections.indexOf(launcherSection)
         && view.explicitIndex !== -1
     readonly property rect launcherBounds: view.metrics.contentBounds(view.sections.indexOf(launcherSection), 1)
     readonly property bool launcherFits: mapSurfaces && launcherBounds.width >= 160 && launcherBounds.height >= 115
+    property string launcherPreviousWindow: ""
+    property Item activeTrayMenu
+    signal launcherRequested()
+
+    function trayMenuChanged(icon: Item, visible: bool): void {
+        if (visible) {
+            closeLauncher();
+            activeTrayMenu = icon;
+        } else if (activeTrayMenu === icon) {
+            activeTrayMenu = null;
+        }
+    }
 
     onLauncherFitsChanged: {
         if (!launcherFits)
@@ -32,6 +43,7 @@ Scope {
     }
 
     function openLauncher(): bool {
+        launcherPreviousWindow = desktop.focusedWindow?.address ?? "";
         return launcherFits && view.openSection(launcherSection);
     }
 
@@ -71,6 +83,20 @@ Scope {
         && (desktop.focusedWindow.workspace === activeWorkspace || desktop.focusedWindow.workspace === specialWorkspace)
         ? desktop.focusedWindow : null
 
+    onActiveWorkspaceChanged: closeLauncher()
+    onSpecialWorkspaceChanged: closeLauncher()
+
+    Connections {
+        target: output.desktop
+
+        function onWorkspaceActivating(): void { output.closeLauncher(); }
+        function onFocusedWindowChanged(): void {
+            const address = output.desktop.focusedWindow?.address;
+            if (address && address !== output.launcherPreviousWindow)
+                output.closeLauncher();
+        }
+    }
+
     component OutputReservation: Reservation {
         screen: output.screen
         visible: output.mapSurfaces && thickness > 0
@@ -82,17 +108,25 @@ Scope {
     OutputReservation { edge: Qt.BottomEdge; thickness: output.reservation[3] }
 
     WlrLayershell {
+        id: surface
+
         screen: output.screen
         visible: output.mapSurfaces && view.metrics.visible
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
         layer: WlrLayer.Top
-        keyboardFocus: output.launcherOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        keyboardFocus: output.launcherOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         onWindowDestroyed: output.closeLauncher()
         namespace: output.visualStyle.glass ? "limbus-glass" : "limbus-solid"
 
         anchors { top: true; right: true; bottom: true; left: true }
         mask: Region { id: inputMask }
+
+        HyprlandFocusGrab {
+            active: output.launcherOpen
+            windows: [surface]
+            onCleared: output.closeLauncher()
+        }
 
         Instantiator {
             model: view.inputRects.length
@@ -126,17 +160,18 @@ Scope {
             accent: output.visualStyle.accent
             muted: output.visualStyle.muted
             outline: output.visualStyle.outline
+            holdTarget: output.activeTrayMenu !== null
 
             sections: [
                 FrameSection {
                     sectionId: "menu"
                     hoverOpens: false
-                    geometry: ({ edge: FrameGeometry.Left, position: 0.10, length: 42, depth: 0,
-                        shoulderFraction: 0.05, activationLength: 38 })
+                    geometry: ({ edge: FrameGeometry.Left, position: 0.06, length: 38, depth: 0,
+                        shoulderFraction: 0, activationLength: 36 })
                     collapsedContent: FrameButton {
                         visualStyle: output.visualStyle
                         compact: true
-                        text: "☰"
+                        glyph: "menu"
                         description: qsTr("Applications and windows")
                         onClicked: output.launcherRequested()
                     }
@@ -144,9 +179,9 @@ Scope {
                 FrameSection {
                     sectionId: "workspaces"
                     loadOnExpand: true
-                    geometry: ({ edge: FrameGeometry.Left, position: 0.34, shoulderFraction: 1 / 10,
-                        activationLength: 216,
-                        length: Math.round(Math.min(output.outputSize.height * 0.23, output.settings.drawerLength)),
+                    geometry: ({ edge: FrameGeometry.Left, position: 0.22, shoulderFraction: 0.06,
+                        activationLength: 168,
+                        length: Math.round(Math.min(output.outputSize.height * 0.24, output.settings.drawerLength)),
                         depth: output.settings.drawerDepth })
 
                     collapsedContent: WorkspaceStrip {
@@ -171,9 +206,9 @@ Scope {
 
                     sectionId: "dashboard"
                     loadOnExpand: true
-                    geometry: ({ edge: FrameGeometry.Left, position: 0.60, shoulderFraction: 0.05,
-                        activationLength: 360,
-                        length: Math.round(Math.min(output.outputSize.height * 0.36, output.settings.drawerLength)),
+                    geometry: ({ edge: FrameGeometry.Left, position: 0.58, shoulderFraction: 0.045,
+                        activationLength: 416, independentActivation: true,
+                        length: Math.round(Math.min(output.outputSize.height * 0.29, output.settings.drawerLength)),
                         depth: output.settings.drawerDepth })
 
                     collapsedContent: Component {
@@ -185,6 +220,7 @@ Scope {
                                 desktop: output.desktop
                                 visualStyle: output.visualStyle
                                 onMediaRequested: output.toggleMedia()
+                                onTrayMenuChanged: (icon, visible) => output.trayMenuChanged(icon, visible)
                                 onSelected: page => {
                                     output.dashboardPage = page;
                                     if (view.explicitIndex !== -1)
@@ -206,6 +242,7 @@ Scope {
                             visualStyle: output.visualStyle
                             page: output.dashboardPage
                             pinned: view.explicitIndex === view.sections.indexOf(dashboardSection)
+                            onTrayMenuChanged: (icon, visible) => output.trayMenuChanged(icon, visible)
                             onDismissed: view.closeSection()
                             screenName: output.screen?.name ?? ""
                             screenDescription: output.monitor?.lastIpcObject.description ?? ""
@@ -250,7 +287,7 @@ Scope {
                     collapsedContent: FrameButton {
                         visualStyle: output.visualStyle
                         compact: true
-                        text: "⌄"
+                        glyph: "launcher"
                         description: qsTr("Applications and windows")
                         onClicked: output.launcherRequested()
                     }

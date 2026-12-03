@@ -102,7 +102,7 @@ The native Spotify app works through MPRIS when it publishes a player. A Spotify
 
 ## Launcher and search
 
-Click **☰** on the left or the top chevron. Type an application name, keyword, window title, application name or workspace. Use Up and Down to select, Enter or click to activate, and Escape to dismiss. With an empty query, the main menu gives access to the dashboard, media center, network settings and power actions. Log out is available in independent mode and requires confirmation.
+Click the menu icon on the left or the top chevron. Type an application name, keyword, window title, application name or workspace. Use Up and Down to select, Enter or click to activate, and Escape to dismiss. Click outside the frame or switch workspaces to release launcher focus. With an empty query, the main menu gives access to the dashboard, media center, network settings and power actions. Log out is available in independent mode and requires confirmation.
 
 Start the query with `>` for explicit command mode. Enter or **Run** starts the named program. Use double quotes around arguments containing spaces. Pipes, redirects and variable expansions are passed as literal arguments. Terminal desktop entries use the system's configured terminal launcher. On Arch, `xdg-terminal-exec` with an available terminal provides that integration.
 

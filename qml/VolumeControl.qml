@@ -59,11 +59,15 @@ ColumnLayout {
             text: control.node?.audio?.muted ? qsTr("Unmute") : qsTr("Mute")
             enabled: control.node?.ready ?? false
             property PwNode pressedNode
+            property bool muteNode
 
-            onPressed: pressedNode = control.node
+            onPressed: {
+                pressedNode = control.node;
+                muteNode = pressedNode?.audio?.muted === false;
+            }
             onClicked: {
                 if (pressedNode?.ready && pressedNode.audio && pressedNode === control.node)
-                    pressedNode.audio.muted = !pressedNode.audio.muted;
+                    pressedNode.audio.muted = muteNode;
             }
         }
     }

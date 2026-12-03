@@ -164,7 +164,7 @@ Flickable {
                 visualStyle: center.visualStyle
                 compact: true
                 Layout.preferredWidth: 28
-                text: "×"
+                glyph: "close"
                 description: qsTr("Close media center")
                 onClicked: center.dismissed()
             }
@@ -177,7 +177,8 @@ Flickable {
 
             PlaybackButton {
                 visible: center.player?.canGoPrevious ?? false
-                text: qsTr("Previous")
+                glyph: "previous"
+                description: qsTr("Previous")
                 onRequested: target => {
                     if (target.canGoPrevious)
                         target.previous();
@@ -189,7 +190,8 @@ Flickable {
                 property bool wasPlaying: false
 
                 visible: center.player?.isPlaying ? center.player.canPause : center.player?.canPlay ?? false
-                text: center.player?.isPlaying ? qsTr("Pause") : qsTr("Play")
+                glyph: center.player?.isPlaying ? "pause" : "play"
+                description: center.player?.isPlaying ? qsTr("Pause") : qsTr("Play")
                 onPressed: wasPlaying = center.player?.isPlaying ?? false
                 onRequested: target => {
                     if (wasPlaying !== target.isPlaying)
@@ -202,7 +204,8 @@ Flickable {
             }
             PlaybackButton {
                 visible: center.player?.canGoNext ?? false
-                text: qsTr("Next")
+                glyph: "next"
+                description: qsTr("Next")
                 onRequested: target => {
                     if (target.canGoNext)
                         target.next();

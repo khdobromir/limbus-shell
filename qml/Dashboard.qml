@@ -16,6 +16,7 @@ Flickable {
     required property bool pinned
 
     signal dismissed()
+    signal trayMenuChanged(icon: Item, visible: bool)
     required property string screenName
     required property string screenDescription
     required property bool internalScreen
@@ -94,11 +95,13 @@ Flickable {
                 Repeater {
                     model: dashboard.system.trayItems
                     TrayIcon {
+                        id: trayIcon
                         required property SystemTrayItem modelData
                         width: 34
                         height: 34
                         visualStyle: dashboard.visualStyle
                         trayItem: modelData
+                        onMenuVisibilityChanged: visible => dashboard.trayMenuChanged(trayIcon, visible)
                     }
                 }
             }
@@ -167,16 +170,22 @@ Flickable {
             }
 
             FrameButton {
+                property BluetoothAdapter pressedAdapter
+                property bool enableAdapter
+
                 width: parent.width
                 visualStyle: dashboard.visualStyle
                 visible: dashboard.system.bluetooth !== null
                 text: dashboard.system.bluetooth?.enabled ? qsTr("Turn Bluetooth off") : qsTr("Turn Bluetooth on")
-                property BluetoothAdapter pressedAdapter
 
-                onPressed: pressedAdapter = dashboard.system.bluetooth
+                onPressed: {
+                    pressedAdapter = dashboard.system.bluetooth;
+                    enableAdapter = pressedAdapter?.enabled === false;
+                }
                 onClicked: {
-                    if (pressedAdapter && pressedAdapter === dashboard.system.bluetooth)
-                        pressedAdapter.enabled = !pressedAdapter.enabled;
+                    if (pressedAdapter && pressedAdapter === dashboard.system.bluetooth
+                        && pressedAdapter.enabled !== enableAdapter)
+                        pressedAdapter.enabled = enableAdapter;
                 }
             }
 
@@ -189,13 +198,22 @@ Flickable {
                     enabled: !modelData.blocked && (dashboard.system.bluetooth?.enabled ?? false)
                     text: modelData.connected ? qsTr("Disconnect %1").arg(modelData.name)
                         : qsTr("Connect %1").arg(modelData.name)
+                    property BluetoothDevice pressedDevice
+                    property bool connectDevice
+
+                    onPressed: {
+                        pressedDevice = modelData;
+                        connectDevice = !modelData.connected;
+                    }
                     onClicked: {
-                        if (modelData.adapter !== dashboard.system.bluetooth)
+                        if (!pressedDevice || pressedDevice !== modelData || modelData.blocked
+                            || modelData.adapter !== dashboard.system.bluetooth || !modelData.adapter?.enabled
+                            || modelData.connected === connectDevice)
                             return;
-                        if (modelData.connected)
-                            modelData.disconnect();
-                        else
+                        if (connectDevice)
                             modelData.connect();
+                        else
+                            modelData.disconnect();
                     }
                 }
             }
