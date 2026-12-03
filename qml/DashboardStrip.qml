@@ -14,13 +14,15 @@ Flickable {
     required property SystemState system
     required property MediaState media
     required property HyprlandState desktop
+    required property NotificationState notices
 
     signal selected(string page)
     signal mediaRequested()
+    signal notificationsRequested()
     signal trayMenuChanged(icon: Item, visible: bool)
 
     readonly property string time: Qt.formatTime(system.clock.date, system.timeFormat)
-    readonly property int slots: 10 + Number(system.hasBattery) + Number(hasTrayIcon)
+    readonly property int slots: 11 + Number(system.hasBattery) + Number(hasTrayIcon)
     readonly property int slot: Math.max(25, Math.min(31, Math.floor((height - 16) / slots)))
     readonly property bool hasTrayIcon: height >= 335 && system.trayItems.length > 0
 
@@ -110,6 +112,17 @@ Flickable {
             glyph: text === "" ? "keyboard" : ""
             description: keyboard?.active_keymap ?? qsTr("Keyboard layouts")
             onClicked: strip.selected("keyboard")
+        }
+
+        StripButton {
+            readonly property bool available: strip.notices?.available ?? false
+            readonly property int unread: strip.notices?.unreadCount ?? 0
+            glyph: !available || strip.notices?.dnd ? "bell-off" : "bell"
+            ink: !available ? strip.visualStyle.muted
+                : strip.notices?.dnd || unread > 0 ? strip.visualStyle.accent : strip.visualStyle.foreground
+            description: !available ? qsTr("Notifications unavailable") : strip.notices?.dnd
+                ? qsTr("Do Not Disturb · %n unread", "", unread) : qsTr("Notifications · %n unread", "", unread)
+            onClicked: strip.notificationsRequested()
         }
 
         StripButton {

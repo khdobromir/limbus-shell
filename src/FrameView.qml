@@ -24,12 +24,17 @@ Item {
     readonly property frameLayout metrics: FrameGeometry.layout(outputSize,
         thickness, thickness, thickness, primaryWidth, radius, sections.map(section => section.geometry))
     readonly property list<real> progress: sections.map(section => section.progress)
-    readonly property list<rect> inputRects: metrics.inputRects(progress)
+    readonly property list<rect> inputRects: metrics.inputRects(
+        sections.map(section => section.contentInteractive ? section.progress : 0))
     readonly property int hoveredIndex: pointer.hovered
         ? metrics.sectionAt(pointer.point.position, inputRects) : -1
     property int targetIndex: -1
     property int explicitIndex: -1
     property bool holdTarget: false
+    property int temporaryIndex: -1
+    readonly property bool acceptsPresentation: explicitIndex === -1 && !holdTarget
+        && (hoveredIndex === -1 || hoveredIndex === temporaryIndex || !sections[hoveredIndex].hoverOpens)
+        && (targetIndex === -1 || temporaryIndex !== -1)
 
     function openSection(section: FrameSection): bool {
         const index = sections.indexOf(section);
@@ -38,6 +43,10 @@ Item {
             return false;
         activation.stop();
         explicitIndex = index;
+        if (temporaryIndex === index) {
+            temporaryIndex = -1;
+            section.setReveal(1, expandDuration);
+        }
         setTarget(index);
         return true;
     }
@@ -50,19 +59,42 @@ Item {
     function setTarget(index: int): void {
         if (index === targetIndex)
             return;
+        temporaryIndex = -1;
+        moveTarget(index, 1);
+    }
+
+    function present(index: int, reveal: real): void {
+        temporaryIndex = index;
+        moveTarget(index, reveal);
+    }
+
+    function closeTemporary(): void {
+        if (temporaryIndex !== -1)
+            setTarget(-1);
+    }
+
+    function moveTarget(index: int, reveal: real): void {
         const previous = targetIndex;
         targetIndex = index;
-        if (previous !== -1)
-            sections[previous].setExpanded(false, collapseDuration);
+        if (previous !== -1 && previous !== index)
+            sections[previous].setReveal(0, collapseDuration);
         if (index !== -1)
-            sections[index].setExpanded(true, expandDuration);
+            sections[index].setReveal(reveal, expandDuration);
     }
 
     onHoveredIndexChanged: {
         activation.stop();
-        if (holdTarget || explicitIndex !== -1 || hoveredIndex === -1 || hoveredIndex === targetIndex
+        if (holdTarget || explicitIndex !== -1 || hoveredIndex === -1
             || !sections[hoveredIndex].hoverOpens)
             return;
+        if (hoveredIndex === targetIndex) {
+            if (temporaryIndex !== -1 && !sections[hoveredIndex].contentInteractive) {
+                const index = hoveredIndex;
+                closeTemporary();
+                setTarget(index);
+            }
+            return;
+        }
         if (sections[hoveredIndex].progress > 0 || activationDelay === 0)
             setTarget(hoveredIndex);
         else
@@ -88,7 +120,7 @@ Item {
 
     Timer {
         interval: frame.collapseDelay
-        running: !frame.holdTarget && frame.explicitIndex === -1
+        running: !frame.holdTarget && frame.explicitIndex === -1 && frame.temporaryIndex === -1
             && frame.targetIndex !== -1 && frame.hoveredIndex !== frame.targetIndex
         onTriggered: {
             if (frame.hoveredIndex !== frame.targetIndex)
@@ -143,9 +175,10 @@ Item {
                 width: bounds.width
                 height: bounds.height
                 clip: true
-                opacity: Math.max(0, (sectionItem.modelData.progress - 0.2) / 0.8)
+                opacity: Math.max(0, Math.min(1,
+                    (sectionItem.modelData.progress / sectionItem.modelData.contentReveal - 0.2) / 0.8))
                 visible: opacity > 0 && width > 0 && height > 0
-                enabled: visible
+                enabled: visible && sectionItem.modelData.contentInteractive
                 active: !sectionItem.modelData.loadOnExpand || (width > 0 && height > 0
                     && sectionItem.modelData.progress > 0)
                 sourceComponent: sectionItem.modelData.content

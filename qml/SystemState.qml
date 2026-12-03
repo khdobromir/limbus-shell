@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQml.Models
 import Quickshell
-import Quickshell.Io
 import Quickshell.Networking
 import Quickshell.Bluetooth
 import Quickshell.Services.Pipewire
@@ -12,7 +11,7 @@ import Quickshell.Services.SystemTray
 import Limbus.Core
 
 Item {
-    id: state
+    id: systemState
 
     readonly property alias tools: platform
     readonly property alias clock: clock
@@ -43,7 +42,6 @@ Item {
     readonly property UPowerDevice battery: UPower.displayDevice
     readonly property bool hasBattery: (battery?.ready ?? false) && battery.isPresent && battery.type === UPowerDeviceType.Battery
     readonly property bool lowBattery: hasBattery && UPower.onBattery && battery.percentage <= 0.15
-    readonly property bool hasBrightnessTool: platform.executableAvailable("brightnessctl")
     readonly property string terminal: ["foot", "kitty", "alacritty", "xterm"].find(
         name => platform.executableAvailable(name)) ?? ""
     readonly property bool hasNetworkSettings: platform.executableAvailable("nm-connection-editor")
@@ -55,30 +53,66 @@ Item {
     property int networkViews: 0
 
     Instantiator {
-        model: state.networkDevices.filter(device => device.type === DeviceType.Wifi)
+        model: systemState.networkDevices.filter(device => device.type === DeviceType.Wifi)
         delegate: Binding {
             required property WifiDevice modelData
             target: modelData
             property: "scannerEnabled"
             value: true
-            when: state.networkViews > 0 && Networking.wifiEnabled
+            when: systemState.networkViews > 0 && Networking.wifiEnabled
         }
     }
 
-    property string backlight: ""
-    property int brightness: -1
-    property string brightnessError: ""
+    readonly property alias backlight: backlight
+    readonly property var outputAudio: sink?.ready && sink.audio
+        ? ({ node: sink, volume: sink.audio.volume, muted: sink.audio.muted }) : null
+    readonly property var inputAudio: source?.ready && source.audio
+        ? ({ node: source, muted: source.audio.muted }) : null
+    property var previousOutputAudio: null
+    property var previousInputAudio: null
+    property int previousBrightness: -1
+
+    signal levelChanged(kind: string, value: real, muted: bool)
+
+    onOutputAudioChanged: {
+        const previous = previousOutputAudio;
+        previousOutputAudio = outputAudio;
+        if (previous && (!outputAudio || previous.node !== outputAudio.node))
+            levelChanged("volume", -1, false);
+        else if (previous && (previous.volume !== outputAudio.volume || previous.muted !== outputAudio.muted))
+            levelChanged("volume", outputAudio.volume, outputAudio.muted);
+    }
+
+    onInputAudioChanged: {
+        const previous = previousInputAudio;
+        previousInputAudio = inputAudio;
+        if (previous && (!inputAudio || previous.node !== inputAudio.node))
+            levelChanged("microphone", -1, false);
+        else if (previous && previous.muted !== inputAudio.muted)
+            levelChanged("microphone", source.audio.volume, inputAudio.muted);
+    }
+
+    Backlight {
+        id: backlight
+        tools: platform
+        onBrightnessChanged: {
+            const previous = systemState.previousBrightness;
+            systemState.previousBrightness = brightness;
+            if (previous >= 0)
+                systemState.levelChanged("brightness", brightness >= 0 ? brightness / 100 : -1, false);
+        }
+    }
 
     SystemClock { id: clock; precision: SystemClock.Minutes }
     SessionTools { id: platform }
     Weather {
         id: weather
-        Component.onCompleted: configure(Quickshell.env("LIMBUS_WEATHER_LOCATION") ?? "", state.fahrenheit)
+        Component.onCompleted: configure(Quickshell.env("LIMBUS_WEATHER_LOCATION") ?? "", systemState.fahrenheit)
     }
 
-    PwObjectTracker { objects: [state.sink, state.source].filter(node => node !== null) }
+    PwObjectTracker { objects: [systemState.sink, systemState.source].filter(node => node !== null) }
 
-    PwNodeLinkTracker { id: microphoneLinks; node: state.source }
+    PwNodeLinkTracker { id: microphoneLinks; node: systemState.source }
 
     function weatherCondition(code: int): string {
         if (code === 0)
@@ -110,41 +144,4 @@ Item {
             Quickshell.execDetached([terminal, "-e", "bluetoothctl", "--agent", "KeyboardDisplay"]);
     }
 
-    function refreshBrightness(): void {
-        if (hasBrightnessTool && !readBrightness.running && !writeBrightness.running)
-            readBrightness.running = true;
-    }
-
-    function changeBrightness(value: int): void {
-        if (!backlight || writeBrightness.running || readBrightness.running)
-            return;
-        brightnessError = "";
-        writeBrightness.command = ["brightnessctl", "-c", "backlight", "-d", backlight, "set",
-            Math.max(1, Math.min(100, value)) + "%"];
-        writeBrightness.running = true;
-    }
-
-    Process {
-        id: readBrightness
-        command: ["brightnessctl", "-c", "backlight", "-m"]
-        stdout: StdioCollector { id: reading; waitForEnd: true }
-        onExited: (code, status) => {
-            const values = reading.text.trim().split(",");
-            const percentage = values[3] ?? "";
-            const valid = code === 0 && values[1] === "backlight" && /^\d{1,3}%$/.test(percentage);
-            state.backlight = valid ? values[0] : "";
-            state.brightness = valid ? parseInt(percentage, 10) : -1;
-        }
-    }
-
-    Process {
-        id: writeBrightness
-        onExited: (code, status) => {
-            if (code !== 0)
-                state.brightnessError = qsTr("Brightness change was denied or the device disappeared.");
-            Qt.callLater(state.refreshBrightness);
-        }
-    }
-
-    Component.onCompleted: refreshBrightness()
 }

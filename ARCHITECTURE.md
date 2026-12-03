@@ -11,6 +11,8 @@
 - A shared `SystemState` is created only for a mapped launch. It binds to Quickshell's native PipeWire, NetworkManager, Bluetooth, UPower and optional SystemTray services. The left dashboard creates only the current page. Wireless scanning is shared and scoped to open network pages. Hyprland layout events refresh one keyboard snapshot. A shared Qt network client keeps one in-memory forecast, bounds response size and request time, and backs off after failures.
 - The bottom media center uses one shared Quickshell MPRIS selection. An explicit opening pins the current morph target until dismissal. Visible playback time samples Quickshell's native position at one second while playing. Each seek gesture retains the player object and the track's opaque ID. Artwork loads asynchronously at bounded dimensions in the open drawer.
 - Launcher search ranks up to 40 results from a shared asynchronous application catalog and the existing Hyprland toplevel model. The installed Quickshell DesktopEntry API is used for window icons and metadata. Application discovery and launch use GIO so desktop visibility, terminal, TryExec and D-Bus activation semantics follow the system implementation. Explicit command mode passes an argument vector directly to QProcess.
+- One opt-in Quickshell notification server feeds bounded, in-memory history and DND shared by every output. An asynchronous Qt D-Bus watcher verifies the real owner. The server leaves existing owners in place. The right edge shows the center or a short banner, and the bottom media section reuses its contour for passive level OSD. A temporary reveal never changes the reservations. OSD content adds no pointer input region.
+- The shared system state uses the existing PipeWire defaults and tracks changes to the ready device identity. A kernel backlight event triggers an asynchronous sysfs read of the actual level. Discovery and reconnect establish a baseline before announcing a change.
 - The optional foreground replacement supervisor lives outside rendering. It validates hidden Limbus startup, scopes registry candidates and launchers to the selected display and Hyprland session, checks the known launcher, and uses a clean Quickshell IPC exit. It checks compositor layers by Limbus PID and compares each edge with the baseline taken after Omarchy stops. A runtime lock and recovery record scope handoff and restoration to one session. An originally active Omarchy instance must confirm `desktopReady` before the recovery record is cleared.
 
 The implementation uses [Qt's generated QML plugins](https://doc.qt.io/qt-6/qt-add-qml-module.html) and [Qt Quick Shapes](https://doc.qt.io/qt-6/qtquick-shapes-qmlmodule.html). The [Quickshell layer-shell API](https://quickshell.org/docs/v0.3.2/types/Quickshell.Wayland/WlrLayershell/) and [Hyprland layer-rule API](https://wiki.hypr.land/0.57.0/configuring/core/rules/layer-rules/) were checked against installed types and Hyprland 0.57.2 source. [Caelestia](https://github.com/caelestia-dots/shell/tree/main/modules/drawers) provided a reference for separating visual and reservation layers and hosting native types.
@@ -132,3 +134,14 @@ Release builds of Stage 05.1 (`768a681`) and Stage 08 ran on the same nested Hyp
 | PSS after interaction samples | 86.83 MiB | 101.48 MiB |
 
 Workspace geometry and contents differ between revisions. The short interaction samples cover Limbus process CPU, and the post-interaction snapshots follow different workloads. Compositor and GPU cost, longer sessions, live weather, blur and multiple outputs remain outside this comparison.
+
+## Stage 09 focused comparison
+
+Release and Solid on the same nested Hyprland 0.57.2 output (701×760 at scale 1, 60 Hz), with two static terminals and a private PipeWire test sink. Weather and tray were disabled. Each shell warmed up for five seconds before the 60-second idle sample.
+
+| Metric | Stage 08.1 (`0023144`) | Stage 09 |
+| --- | ---: | ---: |
+| Idle CPU, percent of one logical CPU | 0.000% | 0.017% |
+| Quickshell PSS at end of idle | 84.89 MiB | 85.41 MiB |
+
+The Stage 09 backlight monitor used an additional 1.11 MiB PSS. Two batches of 64 notification deliveries, history clearing and repeated volume updates ended at 88.48 and 87.80 MiB Quickshell PSS. The short run measures recovery after that workload.

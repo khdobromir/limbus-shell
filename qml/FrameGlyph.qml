@@ -44,6 +44,7 @@ Item {
                     case "volume": return "M3 9H7L12 5V19L7 15H3Z M15 9Q18 12 15 15 M18 6Q23 12 18 18";
                     case "mute": return "M3 9H7L12 5V19L7 15H3Z M16 9L21 15 M16 15L21 9";
                     case "mic": return "M9 5A3 3 0 0 1 15 5V12A3 3 0 0 1 9 12Z M6 11V12A6 6 0 0 0 18 12V11 M12 18V22";
+                    case "mic-off": return "M9 6V5A3 3 0 0 1 15 5V12 M6 11V12A6 6 0 0 0 16 16 M12 18V22 M3 3L21 21";
                     case "brightness": return "M16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12Z M12 2V4 M12 20V22 M2 12H4 M20 12H22 M5 5L6 6 M18 18L19 19 M5 19L6 18 M18 6L19 5";
                     case "battery": return "M2 7H19V17H2Z M22 10V14 M5 10V14";
                     case "charging": return "M2 7H19V17H2Z M22 10V14 M11 8L8 12H13L10 16";
@@ -53,6 +54,8 @@ Item {
                     case "pause": return "M9 5V19 M15 5V19";
                     case "previous": return "M6 5V19 M19 5L8 12L19 19Z";
                     case "next": return "M18 5V19 M5 5L16 12L5 19Z";
+                    case "bell": return "M5 10A7 7 0 0 1 19 10V14L21 17H3L5 14Z M10 21H14";
+                    case "bell-off": return "M9 4A7 7 0 0 1 19 10V12 M5 9V14L3 17H17 M10 21H14 M3 3L21 21";
                     default: return "";
                     }
                 }

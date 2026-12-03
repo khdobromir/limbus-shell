@@ -228,13 +228,23 @@ Flickable {
         }
     }
 
+    component BrightnessButton: FrameButton {
+        required property int step
+        property string pressedDevice
+
+        visualStyle: dashboard.visualStyle
+        onPressed: pressedDevice = dashboard.system.backlight.device
+        onClicked: dashboard.system.backlight.setBrightness(pressedDevice,
+            dashboard.system.backlight.brightness + step)
+    }
+
     Component {
         id: displayPage
         Column {
             spacing: dashboard.visualStyle.spacing
             Component.onCompleted: {
                 if (dashboard.internalScreen)
-                    dashboard.system.refreshBrightness();
+                    dashboard.system.backlight.refresh();
             }
 
             DrawerText {
@@ -245,32 +255,22 @@ Flickable {
 
             DrawerText {
                 visualStyle: dashboard.visualStyle
-                text: dashboard.internalScreen && dashboard.system.brightness >= 0
-                    ? qsTr("Backlight · %1%").arg(dashboard.system.brightness) : qsTr("Backlight unavailable for this output")
+                text: dashboard.internalScreen && dashboard.system.backlight.brightness >= 0
+                    ? qsTr("Backlight · %1%").arg(dashboard.system.backlight.brightness) : qsTr("Backlight unavailable for this output")
             }
 
             Row {
                 width: parent.width
                 spacing: dashboard.visualStyle.spacing
-                visible: dashboard.internalScreen && dashboard.system.brightness >= 0
+                visible: dashboard.internalScreen && dashboard.system.backlight.brightness >= 0
 
-                FrameButton {
-                    visualStyle: dashboard.visualStyle
-                    text: "−"
-                    description: qsTr("Decrease brightness")
-                    onClicked: dashboard.system.changeBrightness(dashboard.system.brightness - 5)
-                }
-                FrameButton {
-                    visualStyle: dashboard.visualStyle
-                    text: "+"
-                    description: qsTr("Increase brightness")
-                    onClicked: dashboard.system.changeBrightness(dashboard.system.brightness + 5)
-                }
+                BrightnessButton { text: "−"; description: qsTr("Decrease brightness"); step: -5 }
+                BrightnessButton { text: "+"; description: qsTr("Increase brightness"); step: 5 }
             }
 
             DrawerText {
                 visualStyle: dashboard.visualStyle
-                text: dashboard.system.brightnessError
+                text: dashboard.system.backlight.error
                 color: dashboard.visualStyle.urgent
                 visible: text !== ""
             }

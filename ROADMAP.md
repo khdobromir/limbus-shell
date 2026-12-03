@@ -14,7 +14,7 @@ Implement one requested stage at a time. These are scope boundaries, not a reque
 | 07 — Media Center | MPRIS and media controls, with optional integration with the existing Spotify client. |
 | 08 — Launcher & Search | Main menu and application, command and window navigation. Add search and clipboard features when required. |
 | 08.1 — Stabilization & Visual Refinement | Keep launcher focus scoped to explicit use, support native tray menus, preserve the device action selected on press, and refine the vertical primary bar. |
-| 09 — Notification Center | Notifications, history, do-not-disturb and relevant OSD. Avoid competing notification daemons. |
+| 09 — Notification Center & OSD | Shared native notifications, bounded history, Do Not Disturb, integrated banners and level OSD, with event-driven backlight updates. |
 | 10 — Configuration | User settings and customization; graphical settings if still needed. |
 | 11 — Platform Integration | Omarchy and Standalone installation, essential session services, verified compatibility, and optional distribution-specific actions and integrations. |
 | 12 — Optimization & Release | Targeted profiling, stability, portability checks and release documentation. |
@@ -29,6 +29,8 @@ Stage 08 adds application and window search, direct command mode, a compact main
 
 Stage 08.1 uses Hyprland's focus grab for explicit launcher sessions and holds the current drawer while a native tray menu is visible. Device toggles preserve the target and operation selected on press. The primary bar uses monochrome line icons and dedicates more height to system indicators while limiting the workspace strip.
 
+Stage 09 adds a shared Quickshell notification server with conflict-aware launch, a right-edge center, and output-local banners and level OSD. The backlight uses Linux kernel events and an asynchronous read of the actual level. See [notifications and levels](README.md#notifications-and-levels) for policies, limits and manual checks.
+
 ## Omarchy bar coverage
 
 The installed reference for Stage 06 was Omarchy `4.6.0.r8798.gdbc2c90`, its shipped `config/omarchy/shell.json`, and the widget manifests under `shell/plugins`. The shipped bar places the menu and workspaces at the left, the clock and information around the center, and the tray and device controls at the right. The active-window widget is available in its manifest. Media is supplied through the audio panel and the MPRIS service. Limbus places compact indicators in the primary bar and uses the existing inward sections for details.
@@ -40,7 +42,7 @@ The installed reference for Stage 06 was Omarchy `4.6.0.r8798.gdbc2c90`, its shi
 | Clock and calendar | 06 | Qt date, time and locale APIs. |
 | World clock | 06 | Qt time-zone data and configurable cities. |
 | Weather | 06, 11 | Open-Meteo forecast for explicitly configured coordinates. Omarchy's IP location endpoint and existing weather settings belong in its adapter if supported. |
-| System indicators | 06, 09, 11 | Default microphone capture and device state are available. General screen recording and idle inhibition require a reliable state source. Notification state in 09. Omarchy toggles, remote session and security-policy status require verified adapter sources in 11. |
+| System indicators | 06, 09, 11 | Default microphone capture and device state are available. General screen recording and idle inhibition require a reliable state source. Notification state and level OSD use the shared services from Stage 09. Omarchy toggles, remote session and security-policy status require verified adapter sources in 11. |
 | System tray | 06 | StatusNotifierItem and DBusMenu through Quickshell. |
 | Keyboard layout | 06 | Hyprland keyboard-layout events and compositor actions. |
 | AI agents | 11 | Omarchy agent/provider data and usage mechanisms are adapter integration. There is no common Linux API for their usage and balances. |

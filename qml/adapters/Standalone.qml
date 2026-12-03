@@ -14,6 +14,7 @@ QtObject {
     readonly property int collapseDuration: animations ? dimension("LIMBUS_COLLAPSE_MS", 180) : 0
     readonly property int activationDelay: dimension("LIMBUS_HOVER_MS", 100)
     readonly property int collapseDelay: dimension("LIMBUS_LEAVE_MS", 200)
+    readonly property int osdDuration: Math.max(250, dimension("LIMBUS_OSD_MS", 1500))
 
     function dimension(name: string, fallback: int): int {
         const text = Quickshell.env(name);

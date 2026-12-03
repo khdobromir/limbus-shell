@@ -1,6 +1,6 @@
 # Limbus
 
-Limbus is a theme-independent desktop shell for Hyprland. A 40-logical-pixel primary bar on the left joins the 15-pixel top, right and bottom edges in one continuous frame. The left bar contains the menu, workspaces, focused app and system indicators. The top launcher, left dashboard and bottom media center open inward over windows. Solid and Liquid Glass share the same geometry and can follow the active Omarchy palette. See the [architecture and baseline](ARCHITECTURE.md) and the [roadmap](ROADMAP.md).
+Limbus is a theme-independent desktop shell for Hyprland. A 40-logical-pixel primary bar on the left joins the 15-pixel top, right and bottom edges in one continuous frame. The left bar contains the menu, workspaces, focused app and system indicators. The top launcher, left dashboard, right notification center and bottom media center open inward over windows. Solid and Liquid Glass share the same geometry and can follow the active Omarchy palette. See the [architecture and baseline](ARCHITECTURE.md) and the [roadmap](ROADMAP.md).
 
 ## Build and check
 
@@ -14,7 +14,7 @@ cmake --build --preset release
 ctest --preset release
 ```
 
-Use `debug` in all three commands for Debug. CTest uses Quickshell and Python 3 to check geometry, dynamic QML import, weather response validation, launcher ranking and command parsing, theme replacement, supervisor recovery with isolated fixtures, and `qmllint`.
+Use `debug` in all three commands for Debug. CTest uses Quickshell and Python 3 to check geometry, dynamic QML import, weather response validation, launcher ranking and command parsing, theme replacement, supervisor recovery, notification ownership and lifecycle on a private D-Bus, and `qmllint`.
 
 ## Run and stop
 
@@ -48,6 +48,9 @@ Prefix the launch command with any startup settings from the table.
 | `LIMBUS_CLOCK_FORMAT`, `LIMBUS_TIME_ZONES` | Locale default, `12` or `24`. Optional comma-separated IANA zones, such as `UTC,Asia/Tokyo`. |
 | `LIMBUS_WEATHER_LOCATION`, `LIMBUS_WEATHER_UNIT` | Optional latitude,longitude of a chosen location, for example `48.86,2.35`. Default Celsius. Set `F` for Fahrenheit. |
 | `LIMBUS_TRAY` | Defaults to `0` for independent development. Set `1` when Limbus should host the tray. Replacement enables it after Omarchy exits. |
+| `LIMBUS_NOTIFICATIONS` | Independent mode defaults to `0`. Use `1` to receive notifications when the D-Bus name is free. Replacement defaults to `1`. |
+| `LIMBUS_OSD_MS` | 1500 ms after the latest confirmed value, with a 250 ms minimum. |
+| `LIMBUS_BRIGHTNESS_POLL` | Set to `1` to read the selected backlight every 3 s for drivers that omit events. This fallback also applies when the event monitor cannot run. |
 | `LIMBUS_BACKGROUND`, `LIMBUS_FOREGROUND`, `LIMBUS_ACCENT`, `LIMBUS_MUTED`, `LIMBUS_BORDER` | Standalone palette overrides in `#RRGGBB` form, also used for missing Omarchy colors. |
 
 Restart Limbus to change launch settings. On small outputs the frame fits the available space and the workspace list shows fewer items. The drawer needs enough space for its controls. In Omarchy mode, a palette with valid top-level `background` and `foreground` colors takes precedence and updates all outputs on file changes. Optional colors use the system value when available, then a valid environment override, then a default based on the active background. Omarchy's `muted` tints the primary text color to keep secondary text readable. Limbus keeps the last valid palette through missing or incomplete files and uses the standalone palette until the first valid load. Standalone mode requires only the normal Quickshell dependencies.
@@ -80,7 +83,7 @@ Click the clock, weather or a device indicator to open its page in the left draw
 - **Weather** is opt-in. Choose approximate city coordinates in the launch settings. The free Open-Meteo endpoint is for non-commercial use and receives only the chosen coordinates plus ordinary request metadata. One asynchronous forecast refreshes every 45 minutes for all outputs. The drawer shows the last valid data and its age during an outage. [Open-Meteo API](https://open-meteo.com/en/docs) · [Terms and privacy](https://open-meteo.com/en/terms)
 - **Audio** shows the PipeWire defaults, device choices and up to 12 playback streams. Scroll the compact output indicator to adjust volume. Its highlight reflects an active capture link from the default, unmuted input.
 - **Network and Bluetooth** use NetworkManager and BlueZ. Limbus can connect saved or open Wi-Fi networks and paired Bluetooth devices. Use the settings buttons for credentials or pairing. They open `nm-connection-editor` or a terminal with `nmtui`, and `blueman-manager` or a terminal with `bluetoothctl --agent KeyboardDisplay`. In Bluetooth CLI mode, use `scan on`, `pair <address>` and `scan off` or exit the terminal when finished.
-- **Display and power** show the output name and logical size, internal backlight through optional `brightnessctl`, and UPower battery data. Brightness reads again when the display page opens and after an adjustment. Power profiles appear while their service is available. Logind restart and shutdown appear only when permitted without an authentication prompt, and require confirmation. Use the independently managed desktop session for lock and suspend.
+- **Display and power** show the output name and logical size, internal backlight through optional `brightnessctl`, and UPower battery data. Kernel backlight events refresh the shared hardware level used by the dashboard and OSD. Power profiles appear while their service is available. Logind restart and shutdown appear only when permitted without an authentication prompt, and require confirmation. Use the independently managed desktop session for lock and suspend.
 - **Tray and keyboard** show the first active item when space permits, with the full tray in a drawer. Right-click a tray item for its menu, or middle-click or scroll when the item supports those actions. Click an individual keyboard layout in its page to cycle that keyboard. Use `hyprctl -j devices` to compare each keyboard’s active keymap.
 
 To check weather with a public test location, run the following command and open the weather indicator. Check the current reading and four daily forecasts, then use Refresh.
@@ -122,6 +125,36 @@ hl.bind("SUPER + SHIFT + SPACE",
 ```
 
 For manual acceptance, open a disposable terminal named `Limbus workspace test`, put it on another workspace, and focus it from launcher search. Compare `hyprctl -j activewindow` and `hyprctl -j monitors`. Type `> /usr/bin/true` and press Enter to check command mode. Check normal typing after Escape, mouse clicks through the clear center and the output selected by IPC on a second monitor.
+
+## Notifications and levels
+
+Click the bell in the primary bar or hover the right-edge marker. The center keeps up to 48 notifications in memory, including expired and dismissed history. Active entries offer application actions and explicit dismissal. Clear all removes history and closes active notifications. Do Not Disturb suppresses every banner, including critical notifications, while the service continues receiving notifications. The center gives critical notifications the urgent color. Opening the center marks the current history read.
+
+The Quickshell server leaves an existing D-Bus owner in place. If the owner exits, the server can take the name. The bar indicates when the service is unavailable. The hidden replacement preflight leaves notification and tray ownership untouched. Ending a normal run releases the notification name with the process.
+
+A new notification can expand the right edge of the focused output for five seconds. Hovering extends the presentation until the pointer leaves. A notification's own expiration or closure also ends its banner. The bottom OSD shows changes to the default output volume and mute, the default microphone mute and the internal backlight. Both transient presentations use the existing frame and yield to explicit drawers and native tray menus. Rapid level changes update one OSD.
+
+The center uses system icon theme names and displays plain text. It keeps up to 100 characters for the application, 240 for the summary, 2,000 for the body, and six actions. Arbitrary image files and links are ignored. Inline pixel attachments and oversized incoming text are reduced to bounded history text and expired promptly because the native API cannot drop their buffers independently. Notification actions only run while the original notification is active. The native API exposes replacement via property changes, so an identical replacement can keep the earlier expiration deadline.
+
+The backlight monitor uses the kernel backlight uevents delivered via `udevadm` and reads `actual_brightness` asynchronously. The fallback reads every three seconds while a device is selected. `brightnessctl` discovers the device and applies writes with the user's existing permissions.
+
+For an attended smoke test, run these commands inside a disposable Hyprland session with its own D-Bus and optional test PipeWire sink.
+
+```sh
+LIMBUS_NOTIFICATIONS=1 QML_IMPORT_PATH="$PWD/build/release/qml" \
+  quickshell -n -p "$PWD/qml/shell.qml"
+
+# From another terminal in the same disposable session
+busctl --user status org.freedesktop.Notifications
+notify-send -a 'Limbus check' -i utilities-terminal -t 8000 'Notification check' 'Plain text'
+notify-send -a 'Limbus check' -A open=Open 'Choose an action'
+wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.55
+brightnessctl -c backlight -m
+hyprctl -j monitors
+quickshell ipc -p "$PWD/qml/shell.qml" call launcher open
+```
+
+Check DND, dismissal and expiry in the center. With the launcher open, repeat notification delivery and the test sink adjustment and verify that it retains focus. For hardware brightness acceptance, adjust the level with the usual key and compare the display page and bottom OSD. Compare reservations before and during the interactions. Attended replacement and restoration use the procedure below.
 
 ## Temporarily replace Omarchy Shell
 

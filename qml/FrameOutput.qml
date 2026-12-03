@@ -18,6 +18,8 @@ Scope {
     required property bool mapSurfaces
     required property SystemState system
     required property MediaState media
+    required property NotificationState notices
+    required property bool notificationsEnabled
     required property LauncherCatalog catalog
 
     readonly property bool launcherOpen: view.explicitIndex === view.sections.indexOf(launcherSection)
@@ -26,11 +28,32 @@ Scope {
     readonly property bool launcherFits: mapSurfaces && launcherBounds.width >= 160 && launcherBounds.height >= 115
     property string launcherPreviousWindow: ""
     property Item activeTrayMenu
+    property NotificationEntry toast
+    property bool toastContent: false
+    property bool osdContent: false
+    property real toastReveal: 1
+    property real osdReveal: 1
+    property real notificationLength: toastContent ? Math.min(outputSize.height * 0.28, 168)
+        : Math.min(outputSize.height * 0.36, settings.drawerLength)
+    property string osdKind: ""
+    property real osdLevel: 0
+    property bool osdMuted: false
+    readonly property int notificationsIndex: view.sections.indexOf(notificationsSection)
+    readonly property int mediaIndex: view.sections.indexOf(mediaSection)
+    readonly property bool toastHovered: view.temporaryIndex === notificationsIndex
+        && view.hoveredIndex === notificationsIndex && notificationsIndex >= 0
+    readonly property bool presentationBlocked: view.explicitIndex !== -1 || activeTrayMenu !== null || toastHovered
     signal launcherRequested()
+
+    Behavior on notificationLength {
+        enabled: notificationsSection.progress > 0 && output.settings.expandDuration > 0
+        NumberAnimation { duration: output.settings.expandDuration; easing.type: Easing.InOutSine }
+    }
 
     function trayMenuChanged(icon: Item, visible: bool): void {
         if (visible) {
             closeLauncher();
+            clearPresentation();
             activeTrayMenu = icon;
         } else if (activeTrayMenu === icon) {
             activeTrayMenu = null;
@@ -62,10 +85,88 @@ Scope {
     property string dashboardPage: "calendar"
 
     function toggleMedia(): void {
-        if (view.explicitIndex === view.sections.indexOf(mediaSection))
+        if (view.explicitIndex === mediaIndex)
             view.closeSection();
-        else
-            view.openSection(mediaSection);
+        else if (view.openSection(mediaSection))
+            osdContent = false;
+    }
+
+    function toggleNotifications(): void {
+        if (view.explicitIndex === notificationsIndex)
+            view.closeSection();
+        else if (view.openSection(notificationsSection))
+            toastContent = false;
+    }
+
+    function showToast(entry: NotificationEntry): bool {
+        const bounds = view.metrics.contentBounds(notificationsIndex, 1);
+        if (!view.acceptsPresentation || bounds.width < 136 || bounds.height < 90)
+            return false;
+        toast = entry;
+        toastContent = true;
+        toastReveal = Math.min(1, 200
+            / (view.metrics.contentBounds(notificationsIndex, 1).width - reservation[2]));
+        view.present(notificationsIndex, toastReveal);
+        if (!toastHovered)
+            toastTimer.restart();
+        return true;
+    }
+
+    function showOsd(kind: string, value: real, muted: bool): bool {
+        const bounds = view.metrics.contentBounds(mediaIndex, 1);
+        const depth = bounds.height - reservation[3];
+        if (!view.acceptsPresentation || bounds.width < 120 || depth < 42)
+            return false;
+        osdKind = kind;
+        osdLevel = value;
+        osdMuted = muted;
+        osdContent = true;
+        osdReveal = Math.min(1, 58 / depth);
+        view.present(mediaIndex, osdReveal);
+        osdTimer.restart();
+        return true;
+    }
+
+    function clearPresentation(): void { view.closeTemporary(); }
+
+    function clearOsd(kind: string): void {
+        if (view.temporaryIndex === mediaIndex && osdKind === kind)
+            clearPresentation();
+    }
+
+    onToastHoveredChanged: {
+        if (toastHovered)
+            toastTimer.stop();
+        else if (view.temporaryIndex === notificationsIndex && notificationsIndex >= 0)
+            toastTimer.restart();
+    }
+
+    Timer {
+        id: toastTimer
+        interval: 5000
+        onTriggered: output.clearPresentation()
+    }
+
+    Timer {
+        id: osdTimer
+        interval: output.settings.osdDuration
+        onTriggered: output.clearPresentation()
+    }
+
+    Connections {
+        target: output.toast
+        function onFinished(): void {
+            if (view.temporaryIndex === output.notificationsIndex)
+                output.clearPresentation();
+        }
+    }
+
+    Connections {
+        target: output.notices
+        function onDndChanged(): void {
+            if (output.notices.dnd && view.temporaryIndex === output.notificationsIndex)
+                output.clearPresentation();
+        }
     }
 
     // Same order as Hyprland's monitor reservation array.
@@ -162,6 +263,20 @@ Scope {
             outline: output.visualStyle.outline
             holdTarget: output.activeTrayMenu !== null
 
+            onTemporaryIndexChanged: {
+                if (temporaryIndex !== output.notificationsIndex)
+                    toastTimer.stop();
+                if (temporaryIndex !== output.mediaIndex)
+                    osdTimer.stop();
+            }
+
+            onTargetIndexChanged: {
+                if (targetIndex === output.notificationsIndex && temporaryIndex !== targetIndex)
+                    output.toastContent = false;
+                if (targetIndex === output.mediaIndex && temporaryIndex !== targetIndex)
+                    output.osdContent = false;
+            }
+
             sections: [
                 FrameSection {
                     sectionId: "menu"
@@ -218,8 +333,10 @@ Scope {
                                 system: output.system
                                 media: output.media
                                 desktop: output.desktop
+                                notices: output.notices
                                 visualStyle: output.visualStyle
                                 onMediaRequested: output.toggleMedia()
+                                onNotificationsRequested: output.toggleNotifications()
                                 onTrayMenuChanged: (icon, visible) => output.trayMenuChanged(icon, visible)
                                 onSelected: page => {
                                     output.dashboardPage = page;
@@ -252,25 +369,93 @@ Scope {
                     }
                 },
                 FrameSection {
+                    id: notificationsSection
+
+                    sectionId: "notifications"
+                    loadOnExpand: true
+                    contentReveal: output.toastContent ? output.toastReveal : 1
+                    geometry: ({ edge: FrameGeometry.Right, position: 0.50, shoulderFraction: 0.06,
+                        length: Math.round(output.notificationLength),
+                        depth: output.settings.drawerDepth })
+
+                    content: Item {
+                        Loader {
+                            anchors {
+                                fill: parent
+                                margins: output.visualStyle.spacing
+                                rightMargin: output.reservation[2] + output.visualStyle.spacing
+                            }
+                            active: !output.toastContent
+                            sourceComponent: NotificationCenter {
+                                visualStyle: output.visualStyle
+                                system: output.system
+                                notices: output.notices
+                                expanded: view.targetIndex === output.notificationsIndex
+                                pinned: view.explicitIndex === output.notificationsIndex
+                                enabledAtLaunch: output.notificationsEnabled
+                                onDismissed: view.closeSection()
+                            }
+                        }
+
+                        Loader {
+                            anchors {
+                                verticalCenter: parent.verticalCenter
+                                left: parent.left
+                                right: parent.right
+                                margins: output.visualStyle.spacing
+                                rightMargin: output.reservation[2] + output.visualStyle.spacing
+                            }
+                            active: output.toastContent && output.toast !== null
+                            sourceComponent: NotificationCard {
+                                entry: output.toast
+                                now: output.system.clock.date
+                                visualStyle: output.visualStyle
+                                compact: true
+                                onDismissed: output.toast?.live?.dismiss()
+                            }
+                        }
+                    }
+                },
+                FrameSection {
                     id: mediaSection
 
                     sectionId: "media"
                     loadOnExpand: true
+                    contentInteractive: !output.osdContent
+                    contentReveal: output.osdContent ? output.osdReveal : 1
                     geometry: ({ edge: FrameGeometry.Bottom, position: 0.52, shoulderFraction: 0.08,
                         length: Math.round(Math.min(output.outputSize.width * 0.50, output.settings.drawerLength * 1.6)),
                         depth: output.settings.drawerDepth })
 
                     content: Item {
-                        MediaCenter {
+                        Loader {
                             anchors {
                                 fill: parent
                                 bottomMargin: output.reservation[3]
                             }
-                            visualStyle: output.visualStyle
-                            media: output.media
-                            system: output.system
-                            expanded: view.targetIndex === view.sections.indexOf(mediaSection)
-                            onDismissed: view.closeSection()
+                            active: !output.osdContent
+                            sourceComponent: MediaCenter {
+                                visualStyle: output.visualStyle
+                                media: output.media
+                                system: output.system
+                                expanded: view.targetIndex === output.mediaIndex
+                                onDismissed: view.closeSection()
+                            }
+                        }
+
+                        Loader {
+                            anchors {
+                                fill: parent
+                                margins: output.visualStyle.spacing
+                                bottomMargin: output.reservation[3] + output.visualStyle.spacing
+                            }
+                            active: output.osdContent
+                            sourceComponent: LevelOsd {
+                                visualStyle: output.visualStyle
+                                kind: output.osdKind
+                                level: output.osdLevel
+                                muted: output.osdMuted
+                            }
                         }
                     }
                 },

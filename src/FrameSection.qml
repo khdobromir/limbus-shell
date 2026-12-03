@@ -10,13 +10,16 @@ QtObject {
     property Component collapsedContent
     property bool loadOnExpand: false
     property bool hoverOpens: true
+    property bool contentInteractive: true
+    property real contentReveal: 1
     property real progress: 0
 
     objectName: sectionId
 
-    function setExpanded(expanded: bool, duration: int): void {
+    function setReveal(target: real, duration: int): void {
+        if (motion.running && motion.to === target)
+            return;
         motion.stop();
-        const target = expanded ? 1 : 0;
         const remaining = Math.abs(target - progress);
         if (duration === 0 || remaining === 0) {
             progress = target;

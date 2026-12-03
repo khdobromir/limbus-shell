@@ -18,6 +18,7 @@ QDBusMessage logind(const QString &method)
 
 const QStringList powerMethods{QStringLiteral("Reboot"), QStringLiteral("PowerOff")};
 const auto profilesService = QStringLiteral("net.hadess.PowerProfiles");
+const auto notificationsService = QStringLiteral("org.freedesktop.Notifications");
 }
 
 SessionTools::SessionTools(QObject *parent) : QObject(parent)
@@ -47,6 +48,43 @@ void SessionTools::checkPowerProfiles()
             emit powerProfilesAvailableChanged();
         }
     });
+}
+
+void SessionTools::watchNotifications()
+{
+    if (m_watchingNotifications)
+        return;
+    m_watchingNotifications = true;
+
+    const auto bus = QDBusConnection::sessionBus();
+    auto *service = new QDBusServiceWatcher(notificationsService, bus,
+        QDBusServiceWatcher::WatchForOwnerChange, this);
+    connect(service, &QDBusServiceWatcher::serviceOwnerChanged, this,
+        [this](const QString &, const QString &, const QString &owner) {
+            m_sawNotificationOwnerChange = true;
+            updateNotificationOwner(owner);
+        });
+
+    auto call = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.DBus"),
+        QStringLiteral("/org/freedesktop/DBus"), QStringLiteral("org.freedesktop.DBus"),
+        QStringLiteral("GetNameOwner"));
+    call << notificationsService;
+    auto *pending = new QDBusPendingCallWatcher(bus.asyncCall(call, 3000), this);
+    connect(pending, &QDBusPendingCallWatcher::finished, this, [this, pending] {
+        const QDBusPendingReply<QString> reply = *pending;
+        pending->deleteLater();
+        if (!m_sawNotificationOwnerChange && reply.isValid())
+            updateNotificationOwner(reply.value());
+    });
+}
+
+void SessionTools::updateNotificationOwner(const QString &owner)
+{
+    const bool owns = !owner.isEmpty() && owner == QDBusConnection::sessionBus().baseService();
+    if (m_ownsNotifications != owns) {
+        m_ownsNotifications = owns;
+        emit ownsNotificationsChanged();
+    }
 }
 
 void SessionTools::checkPowerActions()

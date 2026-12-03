@@ -29,6 +29,8 @@ target_link_libraries(limbuscore PRIVATE Qt6::Quick Qt6::Network Qt6::DBus Qt6::
 include(CTest)
 if(BUILD_TESTING)
     find_program(QUICKSHELL_EXECUTABLE NAMES quickshell qs REQUIRED)
+    find_program(DBUS_RUN_SESSION_EXECUTABLE dbus-run-session REQUIRED)
+    find_program(GDBUS_EXECUTABLE gdbus REQUIRED)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
     qt_add_executable(geometry_test tests/geometry_test.cpp)
     set_target_properties(geometry_test PROPERTIES QT_QML_MODULE_NO_IMPORT_SCAN TRUE)
@@ -51,6 +53,10 @@ if(BUILD_TESTING)
     add_test(NAME omarchy-replacement-supervisor COMMAND Python3::Interpreter -B
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/replacement_test.py")
     set_tests_properties(omarchy-replacement-supervisor PROPERTIES TIMEOUT 10)
+    add_test(NAME notification-lifecycle COMMAND Python3::Interpreter -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/notification_test.py" "${QUICKSHELL_EXECUTABLE}"
+        "${GDBUS_EXECUTABLE}" "${DBUS_RUN_SESSION_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}" "${qml_import_root}")
+    set_tests_properties(notification-lifecycle PROPERTIES TIMEOUT 25)
 
     add_test(NAME qml-lint COMMAND Qt6::qmllint -I "${qml_import_root}" --max-warnings 0
         "${CMAKE_CURRENT_SOURCE_DIR}/src/FrameView.qml"
@@ -62,6 +68,7 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/WorkspaceDrawer.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/WorkspaceStrip.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/AudioControls.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/Backlight.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/CalendarPane.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/Dashboard.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/DashboardStrip.qml"
@@ -69,9 +76,14 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/FrameButton.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/FrameGlyph.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/Launcher.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/LevelOsd.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/MediaCenter.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/MediaState.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/NetworkControls.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/NotificationCard.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/NotificationCenter.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/NotificationEntry.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/NotificationState.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/PowerControls.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/SystemState.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/TrayIcon.qml"
@@ -80,5 +92,6 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/adapters/HyprlandState.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/adapters/Standalone.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/adapters/OmarchyPalette.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/notification_fixture.qml"
     )
 endif()
